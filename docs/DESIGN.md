@@ -956,8 +956,8 @@ macOS 在 VPN 之外仍然知道大概位置，最主要的三处都在本地网
 - **哪些值能当原值**（`HelperFixes.smbOriginal`）：不是“我们的”值的，就是你的，记下；是“我们的”值的，从不当原值（`notKnowable`，不记，还原也从不碰这个键）；键不存在，只有在还没有任何一个通用名称时读到才记为“没有”（新装、第一次改名之前），否则也不记。从 0.4.4 或 0.4.5 更新上来、名称已经是通用名的 Mac，SMB 的键就是 netbiosd 按通用名推出来的，原值不可知，什么都不记，也从不删除一个存在的键（第一次 z3：当时记成“没有”，每次停止都把两个键删掉了）。
 - **记录时的名称**（`HelperOriginals.smbNamesAtRecording`，第 7 轮）：与 SMB 原值一起记下当时的电脑名称和本地主机名（读到的是通用名时，换成记录里那个名称的原值），只要还有一个 SMB 记录项就不换。netbiosd 是从这两个名称推出原值的，名称改回之后也会从它们再推一次。
 - **还原时怎么判断**（`HelperFixes.smbHeldOurs`）：现值是通用名称的形式，或者是“记录时的名称”的形式（但不等于原值本身），都算我们的，写回原值；别的值是你的，不动，记一次冲突。冲突在日志里只写标签（`HelperFixes.conflictsLine`，例如 `conflicts: smbNetBIOSName, hostName`，第 7 轮）。
-- **netbiosd 会跟着改回的名称走**：名称改回之后，netbiosd 在 10 秒内按改回的名称推出自己的形式，分几步写，不会自己回到你手动设过的值。所以名称一改回、记录里又有 SMB 项，就先等它（`restoreWaitsForNetbiosd`）：每秒读一次，直到每个有值的键都离开了通用名称的形式、相隔至少 3 秒（`netbiosdSteady`）的读数一致、并且看到它改过或已经过了 10 秒（`HelperFixes.netbiosdSettled`），最多等 `netbiosdRestoreWait`（15 秒），然后才写原值。写完再读：netbiosd 又把它改成了通用名称或记录时名称的形式，就再写一次，每个键最多再写 2 次（`smbRewrite`、`smbRewriteLimit`）。
-- **z3 看到的 netbiosd 拼写**：第 7 轮之后的一次运行里，卸载后 NetBIOS 名是 netbiosd 自己对改回的名称的拼写（一个带撇号的长名称，不在上面任何一种形式里），于是加上了 `netbiosdDerives`。z3 在安装之前记下 NetBIOS 名的“形状”标签（`privSMB` 的 `netBIOSShape`），从不记值。
+- **netbiosd 会跟着改回的名称走**：名称改回之后，netbiosd 在 10 秒内按改回的名称推出自己的形式，分几步写，不会自己回到你手动设过的值。所以名称一改回、记录里又有 SMB 项，就先等它（`restoreWaitsForNetbiosd`）：每秒读一次，直到每个有值的键都离开了通用名称的形式、相隔至少 3 秒（`netbiosdSteady`）的读数一致、并且看到它改过或已经过了 10 秒（`HelperFixes.netbiosdSettled`），最多等 `netbiosdRestoreWait`（15 秒），然后才写原值。等的时候以时间为准、不以形状为准：名称写回之前先读一次两个键，等 netbiosd 稳定后再读一次，其间变了、并且现在有值的键，算 netbiosd 改的（`HelperFixes.netbiosdWrote`），不管它现在是什么样子，原值都写回去（`fixRecord(…, netbiosdWrote:)`）；其间没变的键仍按形状判断。写完再读：在 netbiosd 跟随的 10 秒内，键变成原值以外的任何值，都算它又改了，就再写一次，每个键最多再写 2 次（`smbRewrite(…, withinFollow: true)`、`smbRewriteLimit`）。这几秒里你自己恰好也改了这个键，会被当成 netbiosd 改的 [推断：可能性很小]。
+- **z3 看到的 netbiosd 拼写**：第 7 轮之后的一次运行里，卸载后 NetBIOS 名是 netbiosd 自己对改回的名称的拼写（一个带撇号的长名称，不在上面任何一种形式里），于是加上了 `netbiosdDerives`。z3 在安装之前记下 NetBIOS 名的“形状”标签（`privSMB` 的 `netBIOSShape`），从不记值。macOS 27 上记下的是 `upper-hyphen-notOfName-15`：15 个大写字符、带连字符，**根本不是由这个名字拼出来的**（netbiosd 对过长的名字另取一个值 [推断]），按形状认不出，于是改成上面“以时间为准”的规则。
 - **停止时不收回**，见下文。
 
 ### 浏览器：WebRTC 策略（`FixID.browserWebRTCPolicy`）与 Chrome 记住的国家
@@ -1014,6 +1014,8 @@ z3 的 runner 有以太网、没有无线局域网，装着 Chrome 和 Firefox�
 - **`8392880c`**：隐私的检查全部通过：SMB 的两个键是 netbiosd 的形式和助手的形式；停止时收回、再拉起后重新生效；暂时放行和隧道断开；没有确认的一次在 95 秒后撤销并进入等待期；关掉后锚点为空。唯一的失败是 CI 脚本自己留下的 launchd 覆盖项（已改）。
 - **`f4256be5`**：更新上来的 Mac 上，先关掉通用名称、以 root 写入“你自己的”SMB 值、再打开：两个值都记成原值，键是“我们的”形式；隧道外断网、WebRTC、Chrome、无线局域网照旧通过（没有确认的一次 94 秒后撤销）。唯一的失败：卸载（全部还原）后两个键是 netbiosd 对改回的名称的推导，而不是记录的原值，日志只说“1 项被别人改过”。由此有了第 7 轮：`smbNamesAtRecording`、`netbiosdSettled`、`smbRewrite`、按标签记冲突。
 - **第 7 轮之后**：卸载后 NetBIOS 名是 netbiosd 自己对改回的名称的拼写，不在当时的“我们的”形式里 → `FixPlan.netbiosdDerives`，z3 记下 `netBIOSShape`。
+- **`f0a6c8c0`**：第 8 轮的停止时收回（SMB 名称和 Chrome 的重置留在记录里、不收回；策略、无线局域网、隧道锚点照旧）全部通过；`netBIOSShape` 为 `upper-hyphen-notOfName-15`，卸载后 NetBIOS 名仍是安装前的值 → 改为“等 netbiosd 时变了的键算它的”（`netbiosdWrote`、`smbRewrite(withinFollow:)`）。
+- **`bfe919c8`**：卸载后两个 SMB 键 12 次读数全是记录的原值；助手日志写着“netbiosd changed in its follow: smbNetBIOSName, smbServerDescription”，各再写了一次，没有冲突。
 - **第 8 轮**改了 z3 的停止检查（`z3_priv_takeback`）：bootout 之后 WebRTC 策略回到之前；SMB 的两个键从 bootout 起每次读都和之前一样（通用名的形式），并且仍在记录里；Chrome 的三个键仍是重置后的样子，也仍在记录里；锚点被清空；重新拉起后策略重新写入、SMB 连续 15 秒是通用名的形式。卸载后锚点为空、没有 `undo-0.4.6.txt`、策略和 Chrome 的键回到之前、SMB 的两个键是记录的值（卸载后每 2 秒读一次、读 20 秒，记下标签的序列）。以上的结果都来自 macOS 27；第 8 轮之后的运行结果和 macOS 15、26 上的结果，以发布前的完整矩阵为准，不记在这里。
 
 ### 接受的限制
