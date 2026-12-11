@@ -1,1 +1,1 @@
-{"appearedAfter": 0.037, "ok": true, "pid": 38267, "ranFor": 0.004, "stoppedAfter": 0.041}
+{"appearedAfter": 0.05, "ok": true, "pid": 29718, "ranFor": 0.015, "stoppedAfter": 0.065}

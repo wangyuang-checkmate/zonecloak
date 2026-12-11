@@ -3,12 +3,13 @@ ZoneCloak Helper responded and ran its read-only diagnostics. See the Privacy Ch
 [Issue] DNS goes around the VPN
   [Passed] No IPv6 route to the internet
   [Passed] No public IPv6 address outside the VPN
+  [Passed] Time zone matches your VPN location
   [Passed] Location Services is off
   [Passed] Automatic time zone can't change the zone
   [Passed] Computer name is generic
 [Warning] A root certificate was added
   [Passed] Your network hands out only the router for DNS
-  [Passed] Router address queries are blocked
+  [Passed] Your router doesn't tell your public address
   [Passed] No name looks like a place or a person
 [Warning] System Integrity Protection
 [Warning] Time zone copy in Preboot

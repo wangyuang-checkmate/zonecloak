@@ -1,4 +1,0 @@
-with the job switched off, the window does not ask for Login Items:
-1:[Overview (2)] | Apps | Time Zone | Privacy Check | Settings
-2:# Overview
-16:[Protect 4 Apps]

@@ -1,16 +1,22 @@
 {"key": "host", "link": "/var/db/timezone/zoneinfo/UTC", "macos": "27.0.1", "sip": "System Integrity Protection status: disabled."}
 {"dns": "192.168.64.1", "key": "network", "physical": "en0"}
-{"automaticZone": "1", "computerName": "iad20-fj926-ec6a059b-ef8c-478d-a268-f09d99d17b3c-E62CFBC2F0B1", "hostName": "iad20-fj926-ec6a059b-ef8c-478d-a268-f09d99d17b3c-E62CFBC2F0B1.local", "key": "pristine", "localHostName": "iad20-fj926-ec6a059b-ef8c-478d-a268-f09d99d17b3c-E62CFBC2F0B1", "locationServices": "0"}
+{"automaticZone": "1", "computerName": "sat12-bq152-059b4dcb-7393-43ae-9b28-c1b727f678f8-8A629F215566", "hostName": "sat12-bq152-059b4dcb-7393-43ae-9b28-c1b727f678f8-8A629F215566.local", "key": "pristine", "localHostName": "sat12-bq152-059b4dcb-7393-43ae-9b28-c1b727f678f8-8A629F215566", "locationServices": "0"}
 {"key": "webLanguages", "languages": "en-NZ", "name": "field", "system": "en-NZ,de-AT"}
 {"computerName": "Jane Appleseed's MacBook Pro", "hostName": "", "key": "field", "localHostName": "Jane-Appleseeds-MacBook-Pro", "locationServices": "1", "locationServicesInEffect": "1"}
 {"key": "privSMB", "netBIOSName": "set", "netBIOSShape": "upper-hyphen-notOfName-15", "phase": "beforeInstall", "serverDescription": "set", "settled": "stable"}
-{"from": "0.4.4", "key": "selfUpdate", "protected": "", "to": "0.4.6"}
+{"computerName": "Mac", "hostName": "Mac", "key": "released", "localHostName": "Mac", "locationServices": "0", "locationServicesInEffect": "0"}
+{"from": "0.4.4", "key": "selfUpdate", "protected": "com.apple.Safari,test.zcz3.Fixture", "to": "0.4.6"}
 {"key": "node", "name": "Z3 Node A"}
 {"interface": "utun4", "key": "tunnel"}
 {"before": "There aren't any DNS Servers set on Ethernet. ", "key": "dns", "service": "Ethernet"}
 {"how": "direct", "key": "updateAuthority"}
 {"exit": 0, "key": "updateVerifyCert"}
-{"key": "updateHosts", "seconds": "13"}
+{"key": "updateHosts", "seconds": "0"}
+{"key": "status", "met": true, "name": "self-test-trust", "seconds": 1}
+{"bundle": "ZoneCloak-0.4.6-x27.zip.sigstore.json", "key": "updateServed", "name": "ZoneCloak-0.4.6-x27.zip", "version": "0.4.6", "zip": "ZoneCloak-0.4.6-x27.zip"}
+{"case": "self", "check": "Checking for updates", "checkExit": 0, "key": "update"}
+{"case": "self", "key": "update", "status": "Updated to 0.4.6"}
+{"byHand": "4659", "key": "selfHandOpened"}
 {"code": 0, "key": "install", "update": "0.4.4"}
 {"found": "root 755", "key": "file", "path": "/Library/PrivilegedHelperTools/dev.lumen.helper"}
 {"found": "root 644", "key": "file", "path": "/Library/LaunchDaemons/dev.lumen.helper.plist"}
@@ -20,26 +26,27 @@
 {"found": "root 755", "key": "file", "path": "/Library/Application Support/dev.lumen.helper.pub"}
 {"found": "root 644", "key": "file", "path": "/Library/Application Support/dev.lumen.helper.pub/helper.pin"}
 {"found": "root 755", "key": "file", "path": "/Applications/ZoneCloak.app"}
-{"key": "agentAfterKill", "seconds": 0}
+{"key": "agentAfterKill", "seconds": 8}
 {"key": "agentAfterQuit", "seconds": 5}
-{"byHand": "4885", "jobPid": "8831", "key": "loginItemAgain", "seconds": 56}
-{"byHand": "9686", "jobPid": "14181", "key": "jobFileMoved", "seconds": 62}
+{"byHand": "7329", "jobPid": "8852", "key": "loginItemAgain", "seconds": 44}
+{"byHand": "9950", "jobPid": "10386", "key": "jobFileMoved", "seconds": 11}
+{"byHand": "10756", "jobPid": "10788", "key": "jobFileRestored", "path": "/Users/runner/Library/LaunchAgents/dev.lumen.agent.plist", "seconds": 2}
 {"key": "status", "met": true, "name": "fixes", "seconds": 1}
 {"computerName": "Mac", "hostName": "Mac", "key": "fixes", "localHostName": "Mac", "locationServices": "0", "locationServicesInEffect": "0"}
 {"key": "status", "met": true, "name": "priv-smb-names", "seconds": 1}
-{"key": "status", "met": true, "name": "priv-smb-off", "seconds": 1}
-{"key": "status", "met": true, "name": "priv-smb-on", "seconds": 0}
+{"key": "status", "met": true, "name": "priv-smb-off", "seconds": 0}
+{"key": "status", "met": true, "name": "priv-smb-on", "seconds": 1}
 {"generic": true, "key": "privSMB", "namesBack": true, "netBIOSName": "netbiosdForm", "originalsForgotten": true, "phase": "fixes", "recorded": true, "serverDescription": "helperForm", "written": true}
 {"key": "lanHideWiFi", "offValue": "absent", "on": true}
-{"from": "0.4.4", "key": "lanUpdate", "offered": false}
-{"key": "lanTimeServer", "ok": false, "runnerFileKept": "true"}
+{"from": "0.4.4", "key": "lanUpdate", "offered": true}
+{"key": "lanTimeServer", "ok": true, "runnerFileKept": "true"}
 {"key": "status", "met": true, "name": "lan-router-on", "seconds": 1}
 {"key": "lanRouterBlock", "phase": "on", "seen": "0 0 0"}
-{"key": "status", "met": true, "name": "lan-router-off", "seconds": 2}
+{"key": "status", "met": true, "name": "lan-router-off", "seconds": 3}
 {"key": "lanRouterBlock", "phase": "off", "references": 0, "routerAnswers": "False", "seen": "3 3 3"}
 {"key": "status", "met": true, "name": "lan-router-again", "seconds": 1}
 {"key": "lanRouterBlock", "phase": "again", "references": 1, "seen": "0 0 0"}
-{"key": "status", "met": true, "name": "lan-lease-on", "seconds": 5}
+{"key": "status", "met": true, "name": "lan-lease-on", "seconds": 3}
 {"dnsWritten": true, "key": "lanLeasePin", "phase": "on"}
 {"key": "status", "met": true, "name": "lan-lease-renewed", "seconds": 3}
 {"key": "status", "met": true, "name": "lan-lease-restarted", "seconds": 7}
@@ -50,22 +57,22 @@
 {"key": "status", "met": true, "name": "priv-webrtc-again", "seconds": 1}
 {"again": true, "backWhenOff": true, "chrome": true, "firefox": true, "key": "privWebRTC", "set": true}
 {"key": "privChromeCountry", "keysGone": true, "otherKeysKept": true, "recorded": true}
-{"key": "status", "met": true, "name": "priv-takeback-back", "seconds": 2}
-{"key": "status", "met": true, "name": "priv-takeback-again", "seconds": 0}
+{"key": "status", "met": true, "name": "priv-takeback-back", "seconds": 1}
+{"key": "status", "met": true, "name": "priv-takeback-again", "seconds": 1}
 {"anchorEmpty": true, "anchorLoaded": true, "answeredAgain": true, "appliedAgain": true, "bootstrapped": true, "chromeAfterBootstrap": "true", "chromeLeft": "true", "key": "privTakeBack", "policy": "true", "smbAfterBootstrap": "generic", "smbLeft": true, "smbOnRecordAgain": "true", "smbOnRecordAtStop": "true", "smbOriginalsAsWritten": true}
 {"key": "status", "met": true, "name": "priv-wifi-on", "seconds": 1}
-{"key": "status", "met": true, "name": "priv-wifi-off", "seconds": 0}
+{"key": "status", "met": true, "name": "priv-wifi-off", "seconds": 1}
 {"key": "privWiFi", "recorded": false, "waits": "noWiFi", "wiredNetwork": "True"}
 {"control": 1, "key": "noProbeOutside", "probes": 0}
 {"key": "node", "name": "Z3 Node A"}
 {"interface": "utun4", "key": "tunnel"}
 {"before": "There aren't any DNS Servers set on Ethernet. ", "key": "dns", "service": "Ethernet"}
-{"key": "status", "met": true, "name": "follow", "seconds": 15}
-{"accepted": "America/New_York", "key": "follow", "link": "America/New_York", "original": "UTC"}
+{"key": "status", "met": true, "name": "follow", "seconds": 14}
+{"accepted": "America/Chicago", "key": "follow", "link": "America/Chicago", "original": "UTC"}
 {"key": "webLanguages", "languages": "en-US", "name": "followed", "system": "en-US,de-US"}
 {"key": "languages", "languages": "en-US,de-US", "locale": "en_US", "web": "en-US"}
-{"key": "status", "met": true, "name": "region-on", "seconds": 5}
-{"key": "status", "met": true, "name": "region-off", "seconds": 0}
+{"key": "status", "met": true, "name": "region-on", "seconds": 3}
+{"key": "status", "met": true, "name": "region-off", "seconds": 1}
 {"applied": false, "back": true, "bundled": true, "changed": false, "kext": "needsApproval", "key": "regionFix"}
 {"key": "status", "met": true, "name": "priv-guard-on", "seconds": 1}
 {"blockCounted": true, "key": "privTunnelGuard", "nodePassed": true, "phase": "on", "referencesBefore": 1, "referencesOn": 2}
@@ -78,11 +85,10 @@
 {"key": "status", "met": true, "name": "priv-guard-again", "seconds": 1}
 {"key": "status", "met": true, "name": "priv-guard-revoked", "seconds": 1}
 {"key": "status", "met": true, "name": "priv-guard-held", "seconds": 1}
-{"held": true, "key": "privTunnelGuard", "phase": "unconfirmed", "revokedAfter": 94, "waits": "holding"}
+{"held": true, "key": "privTunnelGuard", "phase": "unconfirmed", "revokedAfter": 95, "waits": "holding"}
 {"key": "status", "met": true, "name": "priv-guard-off", "seconds": 1}
-{"key": "status", "met": true, "name": "priv-guard-follow", "seconds": 14}
+{"key": "status", "met": true, "name": "priv-guard-follow", "seconds": 13}
 {"key": "privTunnelGuard", "ok": true, "phase": "off"}
-{"how": "admin set-protected", "key": "protected"}
 {"key": "node", "name": "Z3 Node A"}
 {"interface": "utun4", "key": "tunnel"}
 {"key": "node", "name": "Z3 Node B"}
@@ -96,7 +102,7 @@
 {"key": "status", "met": true, "name": "loopback-dns", "seconds": 5}
 {"key": "dnsFollow", "wantedBefore": "browserWebRTCPolicy cityKeysRemoved genericComputerName ipconfigVerboseOff ipv6OffOnPhysical locationServicesOff neutralTimeServer routerAddressQueriesBlocked"}
 {"key": "status", "met": true, "name": "dns-follow-on", "seconds": 1}
-{"key": "status", "met": true, "name": "dns-follow-thawed", "seconds": 16}
+{"key": "status", "met": true, "name": "dns-follow-thawed", "seconds": 19}
 {"key": "dnsFollow", "on": "127.0.0.1"}
 {"key": "dnsFollow", "restoredAfter": 1}
 {"key": "status", "met": true, "name": "dns-follow-dropped", "seconds": 0}
@@ -110,24 +116,24 @@
 {"key": "status", "met": true, "name": "dns-follow-user-on-again", "seconds": 0}
 {"key": "node", "name": "Z3 Node A"}
 {"interface": "utun4", "key": "tunnel"}
-{"key": "status", "met": true, "name": "dns-follow-user-off", "seconds": 0}
+{"key": "status", "met": true, "name": "dns-follow-user-off", "seconds": 1}
 {"key": "node", "name": "Z3 Node A"}
 {"interface": "utun4", "key": "tunnel"}
 {"key": "status", "met": true, "name": "dns-follow-tunnel-servers", "seconds": 1}
 {"key": "dnsFollow", "withServersIntoTheTunnel": "tunnelServers"}
 {"key": "node", "name": "Z3 Node A"}
 {"interface": "utun4", "key": "tunnel"}
-{"key": "status", "met": true, "name": "dns-follow-before-stop", "seconds": 1}
-{"key": "status", "met": true, "name": "dns-follow-after-stop", "seconds": 1}
+{"key": "status", "met": true, "name": "dns-follow-before-stop", "seconds": 0}
+{"key": "status", "met": true, "name": "dns-follow-after-stop", "seconds": 0}
 {"key": "status", "met": true, "name": "dns-follow-after-kill", "seconds": 3}
 {"key": "status", "met": true, "name": "dns-follow-off", "seconds": 1}
 {"key": "node", "name": "Z3 Node A"}
 {"interface": "utun4", "key": "tunnel"}
-{"key": "status", "met": true, "name": "dns-follow-done", "seconds": 15}
+{"key": "status", "met": true, "name": "dns-follow-done", "seconds": 18}
 {"key": "updateCerts", "reused": "the self-update's authority"}
 {"key": "updateHosts", "seconds": "0"}
-{"key": "status", "met": true, "name": "update-test-trust", "seconds": 2}
-{"key": "status", "met": true, "name": "update-prepared", "seconds": 7}
+{"key": "status", "met": true, "name": "update-test-trust", "seconds": 1}
+{"key": "status", "met": true, "name": "update-prepared", "seconds": 29}
 {"bundle": "ZoneCloak-9.0.0-x27.zip.sigstore.json", "key": "updateServed", "name": "ZoneCloak-9.0.0-x27.zip", "version": "9.0.0", "zip": "tampered.zip"}
 {"case": "tampered", "check": "Checking for updates", "checkExit": 0, "key": "update"}
 {"case": "tampered", "key": "update", "status": "This update doesn't match the published build, so it wasn't installed"}
@@ -175,12 +181,12 @@
 {"bundle": "ZoneCloak-9.0.1-x27.zip.sigstore.json", "key": "updateServed", "name": "ZoneCloak-9.0.1-x27.zip", "version": "9.0.1", "zip": "ZoneCloak-9.0.1-x27.zip"}
 {"case": "rollback", "check": "Checking for updates", "checkExit": 0, "key": "update"}
 {"case": "rollback", "key": "update", "status": "Couldn't install 9.0.1. Your current version is still running. Open ZoneCloak for details."}
-{"key": "status", "met": true, "name": "update-after-rollback", "seconds": 12}
+{"key": "status", "met": true, "name": "update-after-rollback", "seconds": 15}
 {"bundle": "ZoneCloak-9.0.0-x27.zip.sigstore.json", "key": "updateServed", "name": "ZoneCloak-9.0.2-x27.zip", "version": "9.0.2", "zip": "redirect.zip"}
 {"case": "redirect-refused", "check": "Checking for updates", "checkExit": 0, "key": "update"}
 {"case": "redirect-refused", "key": "update", "status": "Couldn't download 9.0.2. ZoneCloak will try again later."}
-{"key": "status", "met": true, "name": "update-no-test-trust", "seconds": 2}
-{"key": "status", "met": true, "name": "update-done", "seconds": 2}
+{"key": "status", "met": true, "name": "update-no-test-trust", "seconds": 1}
+{"key": "status", "met": true, "name": "update-done", "seconds": 5}
 {"installer": "MullvadVPN-2026.6.pkg", "key": "mullvad"}
 {"daemonUser": "root", "key": "mullvad"}
 {"found": "root drwxr-xr-x", "key": "mullvadFile", "path": "/Applications/Mullvad VPN.app"}
@@ -188,14 +194,14 @@
 {"found": "root drwxr-xr-x", "key": "mullvadFile", "path": "/Applications/Mullvad VPN.app/Contents/Resources"}
 {"found": "root -rwxr-xr-x", "key": "mullvadFile", "path": "/Applications/Mullvad VPN.app/Contents/Resources/mullvad-daemon"}
 {"found": "root -rwxr-xr-x", "key": "mullvadFile", "path": "/Applications/Mullvad VPN.app/Contents/Resources/mullvad"}
-{"key": "status", "met": true, "name": "mullvad-disconnected", "seconds": 0}
-{"address": "127.91.70.79", "key": "mullvadDNS"}
-{"key": "status", "met": true, "name": "mullvad-dns", "seconds": 1}
+{"key": "status", "met": true, "name": "mullvad-disconnected", "seconds": 1}
+{"address": "127.223.174.222", "key": "mullvadDNS"}
+{"key": "status", "met": true, "name": "mullvad-dns", "seconds": 0}
 {"key": "status", "met": true, "name": "mullvad-error", "seconds": 1}
 {"exit": 0, "key": "mullvadUninstall"}
 {"key": "node", "name": "Z3 Node A"}
 {"interface": "utun4", "key": "tunnel"}
-{"key": "status", "met": true, "name": "mullvad-gone", "seconds": 16}
+{"key": "status", "met": true, "name": "mullvad-gone", "seconds": 17}
 {"flags": "none", "key": "auth", "name": "without-approval", "status": "-60005"}
 {"flags": "extend,interact,destroy", "key": "auth", "name": "with-password", "status": "0"}
 {"flags": "none", "key": "auth", "name": "not-kept", "status": "-60005"}

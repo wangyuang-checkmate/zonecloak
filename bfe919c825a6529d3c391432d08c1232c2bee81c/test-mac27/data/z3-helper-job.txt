@@ -22,9 +22,9 @@ system/dev.lumen.helper = {
 	minimum runtime = 10
 	exit timeout = 5
 	runs = 1
-	pid = 4036
+	pid = 6306
 	immediate reason = speculative
-	forks = 65
+	forks = 23
 	execs = 1
 	initialized = 1
 	trampolined = 1
@@ -37,7 +37,7 @@ system/dev.lumen.helper = {
 
 	endpoints = {
 		"dev.lumen.helper" = {
-			port = 0xb8d2f
+			port = 0xf8793
 			active = 1
 			managed = 1
 			reset = 0
@@ -47,7 +47,7 @@ system/dev.lumen.helper = {
 	}
 
 	resource coalition = {
-		ID = 1323
+		ID = 1779
 		type = resource
 		state = active
 		active count = 1
@@ -55,7 +55,7 @@ system/dev.lumen.helper = {
 	}
 
 	jetsam coalition = {
-		ID = 1324
+		ID = 1780
 		type = jetsam
 		state = active
 		active count = 1

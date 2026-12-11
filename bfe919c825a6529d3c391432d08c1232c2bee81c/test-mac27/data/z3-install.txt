@@ -2,6 +2,7 @@
 ==> 使用本地压缩包（不下载）/ Using the local archive (nothing is downloaded): /Users/runner/work/zonecloak/zonecloak/dist/in/ZoneCloak-0.4.6-dev-x27.zip
 ==> 核对 SHA-256 / Checking the SHA-256
 ==> 解包并检查签名 / Unpacking and checking the signature
+==> 停下正在运行的 ZoneCloak / Stopping the ZoneCloak that runs
 ==> 需要管理员权限的部分（sudo 会询问一次你的密码） / The part that needs an administrator: sudo asks for your password once
   在只有 root 能写的目录里再核对一遍：SHA-256、签名、加固运行时、没有例外授权
   check again in a directory only root can write: SHA-256, signature, hardened runtime, no exception entitlements

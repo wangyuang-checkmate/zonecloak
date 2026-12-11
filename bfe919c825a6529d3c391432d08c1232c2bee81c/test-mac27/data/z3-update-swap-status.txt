@@ -1,3 +1,3 @@
-1281	Downloading 9.0.0…
-1283	Installing 9.0.0… Protected apps pause briefly.
-1286	Updated to 9.0.0; ZoneCloak can't confirm that your DNS goes through the VPN. Automatic checks and downloads wait until it can
+1015	Downloading 9.0.0…
+1017	Installing 9.0.0… Protected apps pause briefly.
+1019	Updated to 9.0.0; ZoneCloak can't confirm that your DNS goes through the VPN. Automatic checks and downloads wait until it can

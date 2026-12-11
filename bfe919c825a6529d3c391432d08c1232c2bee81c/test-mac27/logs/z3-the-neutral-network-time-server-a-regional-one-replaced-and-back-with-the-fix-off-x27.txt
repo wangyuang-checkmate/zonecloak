@@ -1,2 +1,0 @@
-after the update from 0.4.4 the helper wants a new fix by itself
-after the update from 0.4.4 the Overview does not offer the new fixes

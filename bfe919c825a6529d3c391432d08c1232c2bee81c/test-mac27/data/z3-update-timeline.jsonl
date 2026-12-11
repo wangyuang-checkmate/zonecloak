@@ -1,14 +1,17 @@
-{"agents": [17120], "fixture": [[38267, "T"]], "helpers": [50290], "job": false, "t": 1796924103.144}
-{"agents": [17120], "fixture": [[38267, "T"]], "helpers": [50290], "job": false, "t": 1796924103.543}
-{"agents": [17120], "fixture": [[38267, "T"]], "helpers": [50290], "job": false, "t": 1796924103.877}
-{"agents": [17120], "fixture": [[38267, "T"]], "helpers": [50290], "job": false, "t": 1796924104.243}
-{"agents": [17120], "fixture": [[38267, "T"]], "helpers": [50290], "job": false, "t": 1796924104.682}
-{"agents": [17120], "fixture": [[38267, "T"]], "helpers": [50290], "job": true, "t": 1796924105.179}
-{"agents": [17120], "fixture": [[38267, "T"]], "helpers": [50290], "job": true, "t": 1796924105.594}
-{"agents": [17120], "fixture": [[38267, "T"]], "helpers": [50290], "job": true, "t": 1796924105.863}
-{"agents": [17120], "fixture": [[38267, "T"]], "helpers": [], "job": true, "t": 1796924106.271}
-{"agents": [17120], "fixture": [[38267, "T"]], "helpers": [], "job": true, "t": 1796924106.949}
-{"agents": [17120], "fixture": [[38267, "T"]], "helpers": [53993, 53999], "job": true, "t": 1796924107.536}
-{"agents": [17120], "fixture": [[38267, "T"]], "helpers": [53993, 53999], "job": true, "t": 1796924108.007}
-{"agents": [54079], "fixture": [[38267, "T"]], "helpers": [53993], "job": false, "t": 1796924109.282}
-{"agents": [54079], "fixture": [[38267, "T"]], "helpers": [53993], "job": false, "t": 1796924109.804}
+{"agents": [10788], "fixture": [[29718, "T"]], "helpers": [41622], "job": false, "t": 1796957622.994}
+{"agents": [10788], "fixture": [[29718, "T"]], "helpers": [41622], "job": false, "t": 1796957623.289}
+{"agents": [10788], "fixture": [[29718, "T"]], "helpers": [41622], "job": false, "t": 1796957623.634}
+{"agents": [10788], "fixture": [[29718, "T"]], "helpers": [41622], "job": false, "t": 1796957624.042}
+{"agents": [10788], "fixture": [[29718, "T"]], "helpers": [41622], "job": false, "t": 1796957624.399}
+{"agents": [10788], "fixture": [[29718, "T"]], "helpers": [41622], "job": true, "t": 1796957624.807}
+{"agents": [10788], "fixture": [[29718, "T"]], "helpers": [41622], "job": true, "t": 1796957625.138}
+{"agents": [10788], "fixture": [[29718, "T"]], "helpers": [41622], "job": true, "t": 1796957625.499}
+{"agents": [10788], "fixture": [[29718, "T"]], "helpers": [], "job": true, "t": 1796957626.199}
+{"agents": [10788], "fixture": [[29718, "T"]], "helpers": [46046, 46051], "job": true, "t": 1796957626.522}
+{"agents": [10788], "fixture": [[29718, "T"]], "helpers": [46046, 46051], "job": true, "t": 1796957626.81}
+{"agents": [10788], "fixture": [[29718, "T"]], "helpers": [46046, 46051], "job": true, "t": 1796957627.158}
+{"agents": [10788], "fixture": [[29718, "T"]], "helpers": [46046, 46051], "job": true, "t": 1796957627.441}
+{"agents": [46092], "fixture": [[29718, "T"]], "helpers": [46046], "job": false, "t": 1796957627.873}
+{"agents": [46092], "fixture": [[29718, "T"]], "helpers": [46046], "job": false, "t": 1796957628.209}
+{"agents": [46092], "fixture": [[29718, "T"]], "helpers": [46046], "job": false, "t": 1796957628.483}
+{"agents": [46092], "fixture": [[29718, "T"]], "helpers": [46046], "job": false, "t": 1796957628.829}

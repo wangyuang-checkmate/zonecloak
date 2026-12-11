@@ -11,17 +11,16 @@ Overview (1) | Apps | Time Zone | [Privacy Check] | Settings
 [Issue] DNS goes around the VPN
   At least one DNS server is reached through Wi‑Fi or Ethernet, outside the VPN. That server, usually your provider or router, sees the sites you look up. A DNS leak test on the web sees it too.
   Turn on TUN mode in your VPN client so every app's traffic goes through the VPN.
-[Info] No time zone set by ZoneCloak yet
-  ZoneCloak hasn't set a time zone for your VPN location yet, so there's nothing to compare.
-  Once your VPN location is verified, ZoneCloak Helper sets the time zone to match it. Overview shows what it's waiting for.
 [Info] No stored city found
   No city is stored where macOS usually keeps it. Newer versions of macOS may keep it elsewhere.
 [Info] System Integrity Protection is off
-5 checks passed ›
+6 checks passed ›
   [Passed] No IPv6 route to the internet
     There's no IPv6 route to the internet, so no IPv6 traffic can bypass the VPN.
   [Passed] No public IPv6 address outside the VPN
     No interface outside the tunnel has a public IPv6 address.
+  [Passed] Time zone matches your VPN location
+    It's the time zone ZoneCloak set for your VPN location, and every app sees it.
   [Passed] Location Services is off
   [Passed] Automatic time zone can't change the zone
     With Location Services off, it can't change the time zone.
@@ -49,8 +48,8 @@ Overview (1) | Apps | Time Zone | [Privacy Check] | Settings
 3 checks passed ›
   [Passed] Your network hands out only the router for DNS
     It hands out only your router's own address for DNS, and no domain that names a provider.
-  [Passed] Router address queries are blocked
-    The helper stops apps from asking your router for your public address.
+  [Passed] Your router doesn't tell your public address
+    Your router didn't answer a request for your public address.
   [Passed] No name looks like a place or a person
     No network location, VPN configuration or automatic proxy configuration address looks like a place or a person.
 
@@ -69,8 +68,9 @@ Overview (1) | Apps | Time Zone | [Privacy Check] | Settings
   [Passed] Automatic time zone
   [Passed] ZoneCloak's signature
 
-What ZoneCloak Can't Hide · 6 items ›
+What ZoneCloak Can't Hide · 7 items ›
   [Info] Any app can see that ZoneCloak Helper is installed and running, from its background item and process.
+  [Info] The time zone setting's change date tells apps when the time zone last changed.
   [Info] A copy of the time zone on the startup volume (Preboot) still shows an earlier time zone. System Integrity Protection keeps the helper from changing it.
   [Info] The system log keeps the UTC offset of earlier entries. New entries show the real offset again after uninstalling.
   [Info] When your Mac joins a Wi‑Fi network, macOS sends a network probe to Apple (captive.apple.com) around the VPN. You can check on your Mac: capture packets on the Wi‑Fi interface while joining a network, and look for requests to captive.apple.com.

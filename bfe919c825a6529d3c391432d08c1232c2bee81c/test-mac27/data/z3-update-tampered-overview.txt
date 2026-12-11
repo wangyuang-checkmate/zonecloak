@@ -2,14 +2,14 @@
 # Overview
 !! A test trust root is in use. Use this Mac for testing only.
 
-~ protected: Protected  @ New York (America/New_York)
+~ protected: Protected  @ Chicago (America/Chicago)
   All traffic goes through the VPN, and your Mac's time zone matches your VPN location.
 
 !! Update Not Installed
   This update doesn't match the published build, so it wasn't installed
 
 ## Connection
-VPN location: New York · GMT-5  [Check Now]
+VPN location: Chicago · GMT-6  [Check Now]
 VPN client: ClashX Meta
 Time zone: Follows VPN location
 > Details
@@ -17,7 +17,7 @@ Time zone: Follows VPN location
   Verified by: Through your VPN server
   Mode: Global · TUN On
   DNS mode: Fake-IP
-  Time zone ID: America/New_York · GMT-5
+  Time zone ID: America/Chicago · GMT-6
 
 Privacy Fixes · 7 of 8 applied ›
   [Applied] Location Services off

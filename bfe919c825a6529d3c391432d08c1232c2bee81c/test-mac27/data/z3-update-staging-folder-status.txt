@@ -1,1 +1,2 @@
-1274	Something went wrong on this Mac, so the update wasn't installed. Your current version is unchanged
+1006	Downloading 9.0.0…
+1008	Something went wrong on this Mac, so the update wasn't installed. Your current version is unchanged

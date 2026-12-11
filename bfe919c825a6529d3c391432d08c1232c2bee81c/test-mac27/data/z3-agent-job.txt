@@ -10,7 +10,7 @@ gui/501/dev.lumen.agent = {
 	}
 
 	inherited environment = {
-		SSH_AUTH_SOCK => /var/run/com.apple.launchd.WATU4AKNrt/Listeners
+		SSH_AUTH_SOCK => /var/run/com.apple.launchd.15RaC87zRS/Listeners
 	}
 
 	default environment = {
@@ -28,9 +28,9 @@ gui/501/dev.lumen.agent = {
 	minimum runtime = 10
 	exit timeout = 5
 	runs = 1
-	pid = 4111
+	pid = 6607
 	immediate reason = speculative
-	forks = 10
+	forks = 9
 	execs = 1
 	initialized = 1
 	trampolined = 1
@@ -43,7 +43,7 @@ gui/501/dev.lumen.agent = {
 
 	pid-local endpoints = {
 		"com.apple.coredrag" = {
-			port = 0xdae5b
+			port = 0xdcd13
 			active = 1
 			managed = 0
 			reset = 0
@@ -51,7 +51,7 @@ gui/501/dev.lumen.agent = {
 			watching = 0
 		}
 		"com.apple.tsm.portname" = {
-			port = 0xd5563
+			port = 0xdcb03
 			active = 1
 			managed = 0
 			reset = 0
@@ -59,7 +59,7 @@ gui/501/dev.lumen.agent = {
 			watching = 0
 		}
 		"com.apple.axserver" = {
-			port = 0xd65ff
+			port = 0xdca4b
 			active = 1
 			managed = 0
 			reset = 0
@@ -69,7 +69,7 @@ gui/501/dev.lumen.agent = {
 	}
 
 	resource coalition = {
-		ID = 1327
+		ID = 1781
 		type = resource
 		state = active
 		active count = 1
@@ -77,7 +77,7 @@ gui/501/dev.lumen.agent = {
 	}
 
 	jetsam coalition = {
-		ID = 1328
+		ID = 1782
 		type = jetsam
 		state = active
 		active count = 1

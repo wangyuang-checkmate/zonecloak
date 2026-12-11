@@ -1,16 +1,4 @@
-[17:13:26] step: real chain: the published 0.3.1 archive verifies with the built-in trust (x27)
-[17:13:42] step FAILED (1): real chain: the published 0.3.1 archive verifies with the built-in trust (x27)
-curl: (56) The requested URL returned error: 404
-curl: (56) The requested URL returned error: 404
-curl: (56) The requested URL returned error: 404
-curl: (56) The requested URL returned error: 404
-curl: (56) The requested URL returned error: 404
-curl: (56) The requested URL returned error: 404
-the published archive could not be downloaded (see data/realchain-curl-x27.txt)
-[17:13:42] step: real chain: one byte more, or another name, is refused (x27)
-[17:13:42] step FAILED (1): real chain: one byte more, or another name, is refused (x27)
-not run: no genuine archive (see the step before)
-[17:13:42] step: real chain: a broken signature of the envelope or of the certificate is refused for it (x27)
-[17:13:42] step FAILED (1): real chain: a broken signature of the envelope or of the certificate is refused for it (x27)
-not run: no genuine archive (see the step before)
-[17:13:43] verdict: REALCHAIN = FAIL (see the real chain steps)
+[02:36:48] step: real chain: the published 0.3.1 archive verifies with the built-in trust (x27)
+[02:36:48] step: real chain: one byte more, or another name, is refused (x27)
+[02:36:49] step: real chain: a broken signature of the envelope or of the certificate is refused for it (x27)
+[02:36:49] verdict: REALCHAIN = PASS (0.3.1's archive and its GitHub attestation verify with the app's own verifier; a changed or renamed archive, and a broken signature in the bundle, are refused for what is wrong)

@@ -29,4 +29,4 @@ The uninstaller undoes what ZoneCloak Helper changed, such as your time zone and
   已删除 / removed: /var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/com.apple.WebKit.WebContent+app.zonecloak.ZCProbe
 ZoneCloak 已卸载 / ZoneCloak has been uninstalled.
 		"dev.lumen.agent" => enabled
-{"all": 0.0, "gone": [], "label": "after-uninstall", "seconds": {"37696": 0.0, "38267": 0.0}, "want": "running"}
+{"all": 0.0, "gone": [], "label": "after-uninstall", "seconds": {"29087": 0.0, "29718": 0.0}, "want": "running"}

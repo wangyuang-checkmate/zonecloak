@@ -1,7 +1,1 @@
-curl: (56) The requested URL returned error: 404
-curl: (56) The requested URL returned error: 404
-curl: (56) The requested URL returned error: 404
-curl: (56) The requested URL returned error: 404
-curl: (56) The requested URL returned error: 404
-curl: (56) The requested URL returned error: 404
-the published archive could not be downloaded (see data/realchain-curl-x27.txt)
+genuine: exit 0: verified: 9bd2549c6c6975b50dc63784c636fd961dfc840d6828cea58aced3b19b2c280d
