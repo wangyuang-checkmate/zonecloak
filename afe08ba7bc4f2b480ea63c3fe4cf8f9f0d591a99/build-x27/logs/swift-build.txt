@@ -1,0 +1,114 @@
+Building for production...
+[Computing dependencies]
+[Pre-planning 1 / 182]
+[Planning deferred tasks]
+[12 / 67]
+[37 / 67]
+[38 / 68] ZCCore
+[43 / 103]
+[46 / 103]
+[48 / 103]
+[49 / 103]
+[51 / 103]
+[54 / 103]
+[56 / 103]
+[58 / 103]
+[61 / 103]
+[62 / 103]
+[64 / 103]
+[67 / 103]
+[70 / 103]
+[71 / 103]
+[72 / 103]
+[73 / 103]
+[74 / 103] ZCCore
+/Users/runner/work/zonecloak/zonecloak/Sources/ZCCore/WindowModel.swift:77:13: [1;33mwarning: [1;39mvariable 'subheading' was never mutated; consider changing to 'let' constant[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/variable-never-mutated\VariableNeverMutated]8;;\]
+  [0;36m75 |[0;0m         let page = Page(input: input, ui: ui)
+  [0;36m76 |[0;0m         let heading: String
+  [0;36m77 |[0;0m         var subheading: String?
+     [0;36m|[0;0m             `- [1;33mwarning: [1;39mvariable 'subheading' was never mutated; consider changing to 'let' constant[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/variable-never-mutated\VariableNeverMutated]8;;\]
+  [0;36m78 |[0;0m         var banners: [NoteItem] = []
+  [0;36m79 |[0;0m         var sections: [WindowSection]
+
+/Users/runner/work/zonecloak/zonecloak/Sources/ZCCore/WindowModel.swift:569:41: [1;33mwarning: [1;39mcase is already handled by previous patterns; consider removing it[0;0m
+ [0;36m567 |[0;0m                 }
+ [0;36m568 |[0;0m             case .savedWiFi: say(.msgRefused, .problem)
+ [0;36m569 |[0;0m             case .refused, .jobRestore, [4;39m.savedWiFi[0;0m, .forgotten: say(.msgRefused, .problem)
+     [0;36m|[0;0m                                         `- [1;33mwarning: [1;39mcase is already handled by previous patterns; consider removing it[0;0m
+ [0;36m570 |[0;0m             case .notAuthorized: say(.msgNotAuthorized, .attention)
+ [0;36m571 |[0;0m             case .unreachable: say(.msgUnreachable, .problem)
+
+/Users/runner/work/zonecloak/zonecloak/Sources/ZCCore/WindowModel.swift:569:53: [1;33mwarning: [1;39mcase is already handled by previous patterns; consider removing it[0;0m
+ [0;36m567 |[0;0m                 }
+ [0;36m568 |[0;0m             case .savedWiFi: say(.msgRefused, .problem)
+ [0;36m569 |[0;0m             case .refused, .jobRestore, .savedWiFi, [4;39m.forgotten[0;0m: say(.msgRefused, .problem)
+     [0;36m|[0;0m                                                     `- [1;33mwarning: [1;39mcase is already handled by previous patterns; consider removing it[0;0m
+ [0;36m570 |[0;0m             case .notAuthorized: say(.msgNotAuthorized, .attention)
+ [0;36m571 |[0;0m             case .unreachable: say(.msgUnreachable, .problem)
+
+[#VariableNeverMutated]: <https://docs.swift.org/compiler/documentation/diagnostics/variable-never-mutated>
+[82 / 105]
+[83 / 105] ZCCore-product
+[83 / 105] zcprobe-product
+[88 / 144]
+[91 / 144]
+[94 / 144]
+[97 / 144]
+[98 / 144]
+[99 / 144]
+[101 / 144]
+[102 / 144]
+[103 / 144]
+[104 / 144]
+[105 / 144]
+[108 / 144]
+[111 / 144]
+[114 / 144]
+[116 / 144]
+[117 / 144] ZCMac
+[119 / 144]
+[120 / 144]
+[121 / 144]
+[123 / 144]
+[124 / 144] zcprobe-product
+[126 / 144] ZCMac
+[133 / 145]
+[134 / 146]
+[135 / 146] zcprobe-product
+[139 / 154]
+[140 / 154]
+[141 / 154]
+[142 / 154]
+[143 / 154]
+[144 / 154] zonecloak-product
+[145 / 154] ZCMac
+[146 / 154] zonecloakd-product
+[148 / 154] zonecloak-product
+/Users/runner/work/zonecloak/zonecloak/Sources/zonecloak/AgentWindow.swift:157:25: [1;33mwarning: [1;39mcapture of 'agent' with non-Sendable type 'AgentService' in a '@Sendable' closure[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/sendable-closure-captures\SendableClosureCaptures]8;;\]
+[0;36m155 |[0;0m                 DispatchQueue.main.async {
+[0;36m156 |[0;0m                     MainActor.assumeIsolated {
+[0;36m157 |[0;0m                         agent.wake()
+    [0;36m|[0;0m                         `- [1;33mwarning: [1;39mcapture of 'agent' with non-Sendable type 'AgentService' in a '@Sendable' closure[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/sendable-closure-captures\SendableClosureCaptures]8;;\]
+[0;36m158 |[0;0m                         answer(done ? .done : .refused)
+[0;36m159 |[0;0m                     }
+
+ZCCore.AgentService:1:20: [1;39mnote: [1;39mclass 'AgentService' does not conform to the 'Sendable' protocol[0;0m
+ [0;36m1 |[0;0m final public class AgentService {
+   [0;36m|[0;0m                    `- [1;39mnote: [1;39mclass 'AgentService' does not conform to the 'Sendable' protocol[0;0m
+ [0;36m2 |[0;0m     public let store: ZCCore.Store
+ [0;36m3 |[0;0m     public let catalog: ZCCore.ZoneCatalog
+
+/Users/runner/work/zonecloak/zonecloak/Sources/zonecloak/AgentWindow.swift:2:1: [1;33mwarning: [1;39madd '@preconcurrency' to suppress 'Sendable'-related warnings from module 'ZCCore'[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/add-preconcurrency-import\AddPreconcurrencyImport]8;;\]
+  [0;36m1 |[0;0m import AppKit
+  [0;36m2 |[0;0m import ZCCore
+    [0;36m|[0;0m `- [1;33mwarning: [1;39madd '@preconcurrency' to suppress 'Sendable'-related warnings from module 'ZCCore'[0;0m [#]8;;https://docs.swift.org/compiler/documentation/diagnostics/add-preconcurrency-import\AddPreconcurrencyImport]8;;\]
+  [0;36m3 |[0;0m import ZCMac
+  [0;36m4 |[0;0m 
+
+[#AddPreconcurrencyImport]: <https://docs.swift.org/compiler/documentation/diagnostics/add-preconcurrency-import>
+[#SendableClosureCaptures]: <https://docs.swift.org/compiler/documentation/diagnostics/sendable-closure-captures>
+[150 / 154] zonecloakd-product
+[151 / 154] zonecloak-product
+[152 / 154] zonecloakd-product
+[153 / 154] zonecloak-product
+Build complete! (276.24 sec)
