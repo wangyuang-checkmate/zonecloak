@@ -1,0 +1,39 @@
+--- netstat -an -p tcp (as this user)
+Active Internet connections (including servers)
+Proto Recv-Q Send-Q  Local Address                                 Foreign Address                               (state)    
+tcp4       0     31  192.168.64.2.49174     20.75.202.224.443      ESTABLISHED
+tcp4       0      0  127.0.0.1.18081        *.*                    LISTEN     
+tcp4       0      0  127.0.0.1.18080        *.*                    LISTEN     
+tcp4       0      0  127.0.0.1.631          *.*                    LISTEN     
+tcp6       0      0  ::1.631                *.*                    LISTEN     
+tcp4       0      0  192.168.64.2.49173     140.82.113.21.443      ESTABLISHED
+tcp4       0      0  192.168.64.2.49168     20.75.202.224.443      ESTABLISHED
+tcp4       0      0  192.168.64.2.49162     57.150.84.225.443      ESTABLISHED
+tcp4       0      0  192.168.64.2.49160     20.85.130.105.443      ESTABLISHED
+tcp4       0      0  192.168.64.2.49158     140.82.113.21.443      ESTABLISHED
+exit: 0
+--- netstat -an (as this user)
+Active Internet connections (including servers)
+Proto Recv-Q Send-Q  Local Address                                 Foreign Address                               (state)    
+tcp4       0     31  192.168.64.2.49174     20.75.202.224.443      ESTABLISHED
+tcp4       0      0  127.0.0.1.18081        *.*                    LISTEN     
+tcp4       0      0  127.0.0.1.18080        *.*                    LISTEN     
+tcp4       0      0  127.0.0.1.631          *.*                    LISTEN     
+tcp6       0      0  ::1.631                *.*                    LISTEN     
+tcp4       0      0  192.168.64.2.49173     140.82.113.21.443      ESTABLISHED
+exit: 0
+--- netstat -an -p tcp (as root)
+Active Internet connections (including servers)
+Proto Recv-Q Send-Q  Local Address                                 Foreign Address                               (state)    
+tcp4       0     31  192.168.64.2.49174     20.75.202.224.443      ESTABLISHED
+tcp4       0      0  127.0.0.1.18081        *.*                    LISTEN     
+tcp4       0      0  127.0.0.1.18080        *.*                    LISTEN     
+tcp4       0      0  127.0.0.1.631          *.*                    LISTEN     
+tcp6       0      0  ::1.631                *.*                    LISTEN     
+tcp4       0      0  192.168.64.2.49173     140.82.113.21.443      ESTABLISHED
+exit: 0
+--- the binary
+-r-xr-xr-x  1 root  wheel  400016 Nov  6 05:12 /usr/sbin/netstat
+--- lsof (as this user)
+COMMAND  PID   USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+Python  1656 runner    3u  IPv4 0xc11d025d565a8dc1      0t0  TCP 127.0.0.1:18080 (LISTEN)
