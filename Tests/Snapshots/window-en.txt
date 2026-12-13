@@ -38,7 +38,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -97,7 +97,7 @@ Privacy Fixes · 1 of 5 applied ›
   [Off] Use a neutral time server  [Turn On…]
     When on, a regional network time server is replaced with Apple's general one. Turning it on requires an administrator password.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -148,7 +148,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -194,7 +194,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -246,7 +246,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off… —]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On… —]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On… —]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On… —]
@@ -312,7 +312,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -363,7 +363,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -414,7 +414,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -469,7 +469,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -520,7 +520,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -603,7 +603,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -651,7 +651,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -706,7 +706,7 @@ Privacy Fixes · 6 of 8 applied ⌄
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -758,7 +758,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -807,7 +807,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -859,7 +859,7 @@ Privacy Fixes · 3 of 7 applied ⌄
   [Off] Use a neutral time server  [Turn On…]
     When on, a regional network time server is replaced with Apple's general one. Turning it on requires an administrator password.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -916,7 +916,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -1189,7 +1189,7 @@ Overview | Apps | Time Zone | [Privacy Check] | Settings
 [Info] Mac was made for another region  [Turn On…]
   Your Mac was made for a country or region other than your VPN location's.
   Any app can read it from your Mac's hardware information, and Apple may use it for features limited to some regions. Turn on Mac's region follows the VPN in Privacy Fixes to make your Mac report your VPN location's region (needs System Integrity Protection off).
-  When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+  When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
 [Info] Apps can read your router's address
   Any app can read your router's hardware address, and public Wi‑Fi location databases may look it up.
   It can't be changed on your Mac. The way around it is in how your network is set up: put a travel router in front, or run the VPN on your router.
@@ -1724,7 +1724,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -1777,7 +1777,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -1890,7 +1890,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -1975,7 +1975,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -2131,7 +2131,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -2180,7 +2180,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -2470,7 +2470,7 @@ Privacy Fixes · 7 of 7 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -2519,7 +2519,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -2572,7 +2572,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -2618,7 +2618,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -2671,7 +2671,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -2723,7 +2723,7 @@ Privacy Fixes · 7 of 8 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -2769,7 +2769,7 @@ Privacy Fixes · 7 of 9 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -2815,7 +2815,7 @@ Privacy Fixes · 8 of 9 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -2861,7 +2861,7 @@ Privacy Fixes · 7 of 9 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -2912,7 +2912,7 @@ Privacy Fixes · 5 of 6 applied ›
   [Off] Use a neutral time server  [Turn On…]
     When on, a regional network time server is replaced with Apple's general one. Turning it on requires an administrator password.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
@@ -2958,7 +2958,7 @@ Privacy Fixes · 8 of 9 applied ›
   [Applied] Use a neutral time server  [Turn Off…]
     The helper set the network time server to Apple's general one instead of a regional one.
   [Off] Mac's region follows the VPN  [Turn On…]
-    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
   [Off] Block traffic outside the tunnel  [Turn On…]
     When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
   [Off] Turn off Wi‑Fi while protected  [Turn On…]
