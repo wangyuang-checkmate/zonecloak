@@ -1,0 +1,115 @@
+the helper's status did not come to say: 'dnsUnknown' in s.get('lock', {}).get('reasons', []) and s.get('lock', {}).get('frozen') (within 90 s; last answer in data/z3-status-real-dns.json)
+a DNS server on this Mac that answers for real did not hold the apps
+the window does not ask for fake-IP DNS:
+[Overview] | Apps | Time Zone | Privacy Check | Settings
+# Overview
+
+~ off: Protection Is Off
+  Your apps keep running even if the VPN drops.
+  [Turn On]
+
+## Connection
+VPN location: Not checked yet
+VPN client: Not recognized
+Time zone: Follows VPN location
+> Details
+  State: Not checked yet
+  Mode: Can't be read
+  DNS mode: Real IP
+
+Privacy Fixes · 7 of 8 applied ›
+  [Applied] Location Services off
+    Apps can't ask where your Mac is. Find My can't locate it either.
+  [Applied] Stored city removed
+    Apps can no longer read the city macOS stored.
+  [Applied] Generic computer name
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
+  [Pending] IPv6 off on Wi‑Fi and Ethernet
+    Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
+  [Applied] Region format follows VPN location
+    Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
+  [Applied] Wi‑Fi name hidden from ipconfig
+    ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
+  [Off] Block traffic outside the tunnel  [Turn On…]
+    When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
+  [Off] Turn off Wi‑Fi while protected  [Turn On…]
+    When on, Wi‑Fi is off while protection is on, so your Mac doesn't pick up the country code in nearby Wi‑Fi signals. Turning protection or this fix off puts Wi‑Fi back as it was. It can only be turned on while a wired network is connected. Turning it on requires an administrator password.
+the apps did not stay held on the DNS server that answers for real
+the helper's status did not come to say: 'dnsUnknown' not in s.get('lock', {}).get('reasons', []) and not s.get('lock', {}).get('frozen') and s.get('exit', {}).get('state') == 'confirmed' (within 180 s; last answer in data/z3-status-loopback-dns.json)
+{"all": 0.0, "gone": [], "label": "loopback-dns", "seconds": {"50161": 0.0, "50173": 0.0, "50175": 0.0, "50176": 0.0, "50181": 0.0, "50186": 0.0, "50187": 0.0, "50207": 0.0, "50218": 0.0, "50219": 0.0, "50222": 0.0, "50223": 0.0, "50224": 0.0, "50851": 0.0}, "want": "running"}
+the window does not say fake-IP DNS
+[Overview] | Apps | Time Zone | Privacy Check | Settings
+# Overview
+
+~ off: Protection Is Off
+  Your apps keep running even if the VPN drops.
+  [Turn On]
+
+## Connection
+VPN location: Not checked yet
+VPN client: Not recognized
+Time zone: Follows VPN location
+> Details
+  State: Not checked yet
+  Mode: Can't be read
+  DNS mode: Unknown
+
+Privacy Fixes · 7 of 8 applied ›
+  [Applied] Location Services off
+    Apps can't ask where your Mac is. Find My can't locate it either.
+  [Applied] Stored city removed
+    Apps can no longer read the city macOS stored.
+  [Applied] Generic computer name
+    Your computer name, host names, Windows network name (NetBIOS) and file sharing description show the model, not your name.
+  [Pending] IPv6 off on Wi‑Fi and Ethernet
+    Applied only while Wi‑Fi or Ethernet has a public IPv6 address from your provider and the network has IPv4. That isn't the case now.
+  [Applied] Region format follows VPN location
+    Number and date formats, units, the first day of the week and the region of your preferred languages follow your VPN location's country. Your language doesn't change.
+  [Applied] Wi‑Fi name hidden from ipconfig
+    ipconfig doesn't show the name of your Wi‑Fi network.
+  [Off] System DNS follows the VPN  [Turn On…]
+    When on, your Mac's DNS queries go through the VPN instead of to your local network's servers, as long as the VPN carries all traffic. Turning it on requires an administrator password.
+  [Off] Hide what your local network hands out  [Turn On…]
+    When on, the helper keeps the address your local network gives your Mac as a manual setting, so apps can't read the DNS servers and domain the network hands out. When the network changes, it goes back to automatic at once. Turning it on requires an administrator password.
+  [In Effect] Block apps from asking the router for your public address  [Turn Off…]
+    The helper blocks NAT-PMP, PCP and UPnP requests from your Mac to the router, so apps can't learn your public address outside the VPN that way. While it's on, apps on your Mac also can't find TVs, speakers, media servers and some printers on your network by UPnP discovery. Turning it off brings that back.
+  [Applied] Use a neutral time server  [Turn Off…]
+    The helper set the network time server to Apple's general one instead of a regional one.
+  [Off] Mac's region follows the VPN  [Turn On…]
+    When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.
+  [Off] Block traffic outside the tunnel  [Turn On…]
+    When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
+  [Off] Turn off Wi‑Fi while protected  [Turn On…]
+    When on, Wi‑Fi is off while protection is on, so your Mac doesn't pick up the country code in nearby Wi‑Fi signals. Turning protection or this fix off puts Wi‑Fi back as it was. It can only be turned on while a wired network is connected. Turning it on requires an administrator password.
+COMMAND   PID USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+Python  52504 root    3u  IPv4 0xc20eea994f164631      0t0  UDP 127.0.0.2:53
+DNS configuration
+
+resolver #1
+  nameserver[0] : 127.0.0.1
+  flags    : Request A records, Request AAAA records
+  reach    : 0x00030002 (Reachable,Local Address,Directly Reachable Address)
+
+resolver #2
+  domain   : local
+  options  : mdns
+  timeout  : 5
+  flags    : Request A records
+  reach    : 0x00000000 (Not Reachable)
+  order    : 300000
+
+resolver #3
+  domain   : 254.169.in-addr.arpa
+  options  : mdns
+  timeout  : 5
+  flags    : Request A records

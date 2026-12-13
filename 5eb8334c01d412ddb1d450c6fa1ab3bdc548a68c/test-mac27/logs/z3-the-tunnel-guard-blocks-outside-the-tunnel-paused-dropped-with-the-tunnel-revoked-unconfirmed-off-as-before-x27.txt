@@ -1,0 +1,4 @@
+the helper's status did not come to say: s.get('fixes', {}).get('tunnelOutsideBlocked') == 'applied' (within 60 s; last answer in data/z3-status-priv-guard-on.json)
+the guard was not applied; it waits: protectionOff
+the helper's status did not come to say: s.get('exit', {}).get('state') == 'confirmed' (within 300 s; last answer in data/z3-status-priv-guard-follow.json)
+the exit was not confirmed again after the guard

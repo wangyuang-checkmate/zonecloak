@@ -1,0 +1,18 @@
+{"all": null, "gone": [], "label": "node-freeze", "seconds": {"50161": null, "50173": null, "50175": null, "50176": null, "50181": null, "50186": null, "50187": null, "50207": null, "50218": null, "50219": null, "50222": null, "50223": null, "50224": null, "50851": null}, "want": "stopped"}
+not every protected process was stopped within 5 s of the change (0.2 s of it before the change): {'50161': None, '50173': None, '50175': None, '50176': None, '50181': None, '50186': None, '50187': None, '50207': None, '50218': None, '50219': None, '50222': None, '50223': None, '50224': None, '50851': None}
+a new node did not freeze the protected apps
+2026-12-13T12:15:36Z started by launchd, version 0.4.7, process 93881, waited 0.0 s for the state directory
+2026-12-13T12:15:36Z the exit check: unconfirmed
+2026-12-13T12:15:36Z window at start: no (started by launchd as the agent)
+2026-12-13T12:15:48Z started, version 0.4.7, process 94313, waited 0.0 s for the state directory
+2026-12-13T12:15:48Z the exit check: unconfirmed
+2026-12-13T12:15:48Z window at start: yes (opened by a person)
+2026-12-13T12:15:48Z process 94328, started for a command, leaves after 0.1 s: the agent is already running as process 94313
+2026-12-13T12:15:49Z launchd's job for the agent, as looked at: launchd does not have the job; its file: passwdHome: errno 2
+2026-12-13T12:15:49Z launchd's job for the agent: noJobFile
+2026-12-13T12:15:51Z restoring launchd's job for the agent: written, loaded
+2026-12-13T12:15:51Z launchd's job for the agent, as looked at: launchd has the job; its file: launchd: the agent's job
+2026-12-13T12:15:51Z launchd's job runs the agent for this state directory now: this process leaves, and asks it for its window
+2026-12-13T12:15:51Z started by launchd, version 0.4.7, process 94351, waited 0.1 s for the state directory
+2026-12-13T12:15:51Z the exit check: unconfirmed
+2026-12-13T12:15:51Z window at start: no (started by launchd as the agent)

@@ -1,0 +1,219 @@
+[12:11:55] step: z3: prepare: mihomo, the auth harness, the fixture (x27)
+[12:12:00] step: z3: the field's Mac: Location Services on, a person's computer name, no HostName (x27)
+[12:12:05] step: z3: the SMB names as netbiosd has them before install, kept in the work folder (x27)
+[12:12:26] step: z3: the released 0.4.4, with apps protected (x27)
+[12:12:40] step: z3: the released 0.4.4 updates itself to this build (x27)
+[12:13:44] step: z3: install (the README's pipe) (x27)
+[12:13:49] step: z3: after the update from 0.4.4 the helper protects the same apps (x27)
+[12:13:50] step: z3: every part installed as it should be (x27)
+[12:13:51] step: z3: the agent under launchd (H2-gui) (x27)
+[12:14:10] step: z3: the job switched off, then on again: the agent hands over, the advice goes (x27)
+[12:14:57] step: z3: the job's file: nothing said while launchd has the job; restored with one click (x27)
+[12:15:52] step: z3: the installed agent's item is in the menu bar (x27)
+[12:15:56] step: z3: the helper's self-test reaches the window (x27)
+[12:15:56] step: z3: the fixes: Location Services off, the model's names (x27)
+[12:15:58] step: z3: the SMB names: personal ones written with the generic name off, recorded, the generic name's with it on (x27)
+[12:16:37] step: z3: ipconfig's Wi-Fi redaction with its verbose mode off (x27)
+[12:16:45] step: z3: the neutral network time server: a regional one replaced, and back with the fix off (x27)
+[12:17:57] step FAILED (1): z3: the neutral network time server: a regional one replaced, and back with the fix off (x27)
+after the update from 0.4.4 the Overview does not offer the new fixes
+[12:17:57] step: z3: the router block: no NAT-PMP, PCP or SSDP to the router with it on, all with it off (x27)
+[12:18:18] step: z3: the kept lease: DHCP's details gone while online, renewed, given back at a stop and when off (x27)
+[12:24:35] step FAILED (1): z3: the kept lease: DHCP's details gone while online, renewed, given back at a stop and when off (x27)
+the helper's status did not come to say: s.get('fixes', {}).get('localNetworkDetailsHidden') == 'applied' (within 90 s; last answer in data/z3-status-lan-lease-on.json)
+the service is not set up by hand
+the service's DHCP state still holds options
+ipconfig still gives the network's DNS
+admin renew-lease failed
+no renewal was started
+the lease was not kept again after the renewal
+the helper's status did not come to say: s.get('fixes', {}).get('localNetworkDetailsHidden') == 'applied' (within 60 s; last answer in data/z3-status-lan-lease-renewed.json)
+the service is not set up by hand after the renewal
+the stopping helper did not give the lease back
+the helper's status did not come to say: s.get('fixes', {}).get('localNetworkDetailsHidden') == 'applied' (within 90 s; last answer in data/z3-status-lan-lease-restarted.json)
+[12:24:35] step: z3: the browsers' WebRTC policies: set as the user, back as before with the fix off (x27)
+[12:24:42] step: z3: the Chrome country reset: the three keys gone, the rest of Local State kept (x27)
+[12:24:43] step: z3: the take-back at a bootout: policies back, SMB names and Chrome's reset left and on record; applied again once bootstrapped (x27)
+[12:25:20] step: z3: Wi-Fi off while protected on a Mac without Wi-Fi: it waits, nothing changes (x27)
+[12:26:24] step FAILED (1): z3: Wi-Fi off while protected on a Mac without Wi-Fi: it waits, nothing changes (x27)
+the helper's status did not come to say: s.get('fixes', {}).get('wifiOffWhileProtected') == 'pending' and s.get('wifiPower') == 'noWiFi' (within 60 s; last answer in data/z3-status-priv-wifi-on.json)
+[12:26:24] step: z3: no DNS probe goes to a server outside the tunnel (x27)
+[12:27:47] step: z3: a VPN: a node and a client core with TUN (x27)
+[12:27:48] step: z3: the exit is confirmed through the node and the zone follows (x27)
+[12:32:49] step FAILED (1): z3: the exit is confirmed through the node and the zone follows (x27)
+the helper's status did not come to say: s.get('exit', {}).get('state') == 'confirmed' and s.get('acceptedZone') (within 300 s; last answer in data/z3-status-follow.json)
+2026-12-13T12:14:56Z the exit check: unconfirmed
+2026-12-13T12:15:23Z the exit check: unconfirmed
+2026-12-13T12:15:36Z the exit check: unconfirmed
+2026-12-13T12:15:48Z the exit check: unconfirmed
+2026-12-13T12:15:51Z the exit check: unconfirmed
+[12:32:50] step: z3: the preferred languages' regions follow the exit (x27)
+[12:32:52] step: z3: the Mac's region follows the exit: the kext in the app, its load recorded, region-info back when off (x27)
+[12:33:05] step: z3: the tunnel guard: blocks outside the tunnel, paused, dropped with the tunnel, revoked unconfirmed, off as before (x27)
+[12:39:10] step FAILED (1): z3: the tunnel guard: blocks outside the tunnel, paused, dropped with the tunnel, revoked unconfirmed, off as before (x27)
+the helper's status did not come to say: s.get('fixes', {}).get('tunnelOutsideBlocked') == 'applied' (within 60 s; last answer in data/z3-status-priv-guard-on.json)
+the guard was not applied; it waits: protectionOff
+the helper's status did not come to say: s.get('exit', {}).get('state') == 'confirmed' (within 300 s; last answer in data/z3-status-priv-guard-follow.json)
+the exit was not confirmed again after the guard
+[12:39:10] step: z3: the protected apps run while the lock is clear (x27)
+[12:39:23] step: z3: the core stops: frozen within 1 s (x27)
+[12:39:39] step FAILED (1): z3: the core stops: frozen within 1 s (x27)
+{"all": null, "gone": [50182, 50183], "label": "freeze", "seconds": {"50157": null, "50161": null, "50173": null, "50175": null, "50176": null, "50181": null, "50182": null, "50183": null, "50186": null, "50187": null, "50207": null, "50218": null, "50219": null, "50222": null, "50223": null, "50224": null}, "want": "stopped"}
+not every protected process was stopped within 1 s of the change (0.2 s of it before the change): {'50157': None, '50161': None, '50173': None, '50175': None, '50176': None, '50181': None, '50182': None, '50183': None, '50186': None, '50187': None, '50207': None, '50218': None, '50219': None, '50222': None, '50223': None, '50224': None}
+50157     1 S    /Users/runner/Applications/ZCZ3Fixture.app/Contents/MacOS/zcz3fixture
+50161     1 S    /System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/MacOS/Safari
+50173     1 Ss   /System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/XPCServices/com.apple.Safari.SandboxBroker.xpc/Contents/MacOS/com.apple.Safari.SandboxBroker
+50175     1 Ss   /System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent
+50176     1 Ss   /System/Library/Frameworks/AudioToolbox.framework/XPCServices/com.apple.audio.SandboxHelper.xpc/Contents/MacOS/com.apple.audio.SandboxHelper
+50181     1 Ss   /System/Library/PrivateFrameworks/UIFoundation.framework/Versions/A/XPCServices/nsattributedstringagent.xpc/Contents/MacOS/nsattributedstringagent
+50186     1 Ss   /System/Library/PrivateFrameworks/CascadeSets.framework/Versions/A/XPCServices/SetStoreUpdateService.xpc/Contents/MacOS/SetStoreUpdateService
+50187     1 Ss   /System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.Networking.xpc/Contents/MacOS/com.apple.WebKit.Networking
+50207     1 Ss   /System/Library/PrivateFrameworks/SafariShared.framework/Versions/A/XPCServices/com.apple.Safari.SearchHelper.xpc/Contents/MacOS/com.apple.Safari.SearchHelper
+50218     1 Ss   /System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent
+50219     1 Ss   /System/Library/Frameworks/AppKit.framework/Versions/C/XPCServices/com.apple.appkit.xpc.openAndSavePanelService.xpc/Contents/MacOS/com.apple.appkit.xpc.openAndSavePanelService
+50222     1 Ss   /System/Library/Frameworks/QuickLookUI.framework/Versions/A/XPCServices/QuickLookUIService.xpc/Contents/MacOS/QuickLookUIService
+50223     1 Ss   /System/Library/Frameworks/CoreMedia.framework/Versions/A/XPCServices/com.apple.CMExtensionBroker.xpc/Contents/MacOS/com.apple.CMExtensionBroker
+50224     1 Ss   /System/Library/PrivateFrameworks/CascadeSets.framework/Versions/A/XPCServices/SetStoreUpdateService.xpc/Contents/MacOS/SetStoreUpdateService
+[12:39:39] step: z3: a protected app opened during the freeze is stopped (x27)
+[12:40:01] step FAILED (1): z3: a protected app opened during the freeze is stopped (x27)
+{"appearedAfter": 0.069, "ok": false, "pid": 50851, "ranFor": null, "stoppedAfter": null}
+[12:40:01] step: z3: the core comes back: running once confirmed (x27)
+[12:40:02] step FAILED (1): z3: the core comes back: running once confirmed (x27)
+{"all": 0.0, "gone": [], "label": "thaw", "seconds": {"50161": 0.0, "50173": 0.0, "50175": 0.0, "50176": 0.0, "50181": 0.0, "50186": 0.0, "50187": 0.0, "50207": 0.0, "50218": 0.0, "50219": 0.0, "50222": 0.0, "50223": 0.0, "50224": 0.0, "50851": 0.0}, "want": "running"}
+[12:40:02] step: z3: the node changes: frozen until confirmed (x27)
+[12:40:18] step FAILED (1): z3: the node changes: frozen until confirmed (x27)
+{"all": null, "gone": [], "label": "node-freeze", "seconds": {"50161": null, "50173": null, "50175": null, "50176": null, "50181": null, "50186": null, "50187": null, "50207": null, "50218": null, "50219": null, "50222": null, "50223": null, "50224": null, "50851": null}, "want": "stopped"}
+not every protected process was stopped within 5 s of the change (0.2 s of it before the change): {'50161': None, '50173': None, '50175': None, '50176': None, '50181': None, '50186': None, '50187': None, '50207': None, '50218': None, '50219': None, '50222': None, '50223': None, '50224': None, '50851': None}
+a new node did not freeze the protected apps
+2026-12-13T12:15:36Z started by launchd, version 0.4.7, process 93881, waited 0.0 s for the state directory
+2026-12-13T12:15:36Z the exit check: unconfirmed
+2026-12-13T12:15:36Z window at start: no (started by launchd as the agent)
+2026-12-13T12:15:48Z started, version 0.4.7, process 94313, waited 0.0 s for the state directory
+2026-12-13T12:15:48Z the exit check: unconfirmed
+2026-12-13T12:15:48Z window at start: yes (opened by a person)
+2026-12-13T12:15:48Z process 94328, started for a command, leaves after 0.1 s: the agent is already running as process 94313
+2026-12-13T12:15:49Z launchd's job for the agent, as looked at: launchd does not have the job; its file: passwdHome: errno 2
+2026-12-13T12:15:49Z launchd's job for the agent: noJobFile
+2026-12-13T12:15:51Z restoring launchd's job for the agent: written, loaded
+2026-12-13T12:15:51Z launchd's job for the agent, as looked at: launchd has the job; its file: launchd: the agent's job
+2026-12-13T12:15:51Z launchd's job runs the agent for this state directory now: this process leaves, and asks it for its window
+2026-12-13T12:15:51Z started by launchd, version 0.4.7, process 94351, waited 0.1 s for the state directory
+2026-12-13T12:15:51Z the exit check: unconfirmed
+2026-12-13T12:15:51Z window at start: no (started by launchd as the agent)
+[12:40:18] step: z3: the session ends: running; it resumes: frozen (x27)
+[12:40:28] step FAILED (1): z3: the session ends: running; it resumes: frozen (x27)
+{"all": null, "gone": [], "label": "session-frozen", "seconds": {"50161": null, "50173": null, "50175": null, "50176": null, "50181": null, "50186": null, "50187": null, "50207": null, "50218": null, "50219": null, "50222": null, "50223": null, "50224": null, "50851": null}, "want": "stopped"}
+[12:40:28] step: z3: the DNS on this Mac's loopback, fake-IP: running, the exit confirmed (x27)
+[12:45:25] step FAILED (1): z3: the DNS on this Mac's loopback, fake-IP: running, the exit confirmed (x27)
+    When on and while the tunnel is up, everything your Mac sends on its network interfaces is dropped except what goes to the VPN server, DHCP and IPv6 neighbor discovery: printing on your network, casting, local services other than AirDrop and DNS outside the tunnel stop working. It's lifted as soon as the tunnel goes down. For a network that needs you to sign in on a web page, use Allow for 5 Minutes. Turning it on requires an administrator password.
+  [Off] Turn off Wi‑Fi while protected  [Turn On…]
+    When on, Wi‑Fi is off while protection is on, so your Mac doesn't pick up the country code in nearby Wi‑Fi signals. Turning protection or this fix off puts Wi‑Fi back as it was. It can only be turned on while a wired network is connected. Turning it on requires an administrator password.
+COMMAND   PID USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+Python  52504 root    3u  IPv4 0xc20eea994f164631      0t0  UDP 127.0.0.2:53
+DNS configuration
+
+resolver #1
+  nameserver[0] : 127.0.0.1
+  flags    : Request A records, Request AAAA records
+  reach    : 0x00030002 (Reachable,Local Address,Directly Reachable Address)
+
+resolver #2
+  domain   : local
+  options  : mdns
+  timeout  : 5
+  flags    : Request A records
+  reach    : 0x00000000 (Not Reachable)
+  order    : 300000
+
+resolver #3
+  domain   : 254.169.in-addr.arpa
+  options  : mdns
+  timeout  : 5
+  flags    : Request A records
+[12:45:26] step: z3: System DNS follows the VPN: off changes nothing, in effect through the client, put back exactly when the tunnel drops (x27)
+[13:07:36] step FAILED (1): z3: System DNS follows the VPN: off changes nothing, in effect through the client, put back exactly when the tunnel drops (x27)
+the helper that ran again did not apply the fix again
+the helper's status did not come to say: s.get('fixes', {}).get('systemDNSFollowsVPN') == 'applied' (within 60 s; last answer in data/z3-status-dns-follow-after-stop.json)
+the primary service's DNS changed though the helper was killed
+the helper's status did not come to say: s.get('fixes', {}).get('systemDNSFollowsVPN') == 'applied' (within 60 s; last answer in data/z3-status-dns-follow-after-kill.json)
+the helper's status did not come to say: not s.get('lock', {}).get('frozen') and s.get('exit', {}).get('state') == 'confirmed' (within 240 s; last answer in data/z3-status-dns-follow-done.json)
+DNS configuration
+
+resolver #1
+  nameserver[0] : 198.18.0.2
+  flags    : Request A records
+  reach    : 0x00000002 (Reachable)
+
+resolver #2
+  domain   : local
+  options  : mdns
+  timeout  : 5
+  flags    : Request A records
+  reach    : 0x00000000 (Not Reachable)
+  order    : 300000
+
+resolver #3
+  domain   : 254.169.in-addr.arpa
+  options  : mdns
+  timeout  : 5
+  flags    : Request A records
+[13:07:36] step: z3: update: archives, a stand-in for GitHub, the helper's test trust (x27)
+[13:12:40] step FAILED (1): z3: update: archives, a stand-in for GitHub, the helper's test trust (x27)
+the helper's status did not come to say: not s.get('lock', {}).get('frozen') and s.get('exit', {}).get('state') == 'confirmed' (within 300 s; last answer in data/z3-status-update-prepared.json)
+[13:12:40] step: z3: update refused: a tampered archive, and no Terminal command for it (x27)
+[13:12:40] step FAILED (1): z3: update refused: a tampered archive, and no Terminal command for it (x27)
+not run: out of time: -45 s of the budget left
+[13:12:40] step: z3: update refused: the bundle of another artifact (x27)
+[13:12:40] step FAILED (1): z3: update refused: the bundle of another artifact (x27)
+not run: out of time: -45 s of the budget left
+[13:12:40] step: z3: update refused: an older and a development build under a newer release's name (x27)
+[13:12:40] step FAILED (1): z3: update refused: an older and a development build under a newer release's name (x27)
+not run: out of time: -45 s of the budget left
+[13:12:40] step: z3: update refused for a broken signature alone: the envelope's key, its payload, the certificate's issuer (x27)
+[13:12:40] step FAILED (1): z3: update refused for a broken signature alone: the envelope's key, its payload, the certificate's issuer (x27)
+not run: out of time: -45 s of the budget left
+[13:12:41] step: z3: update refused while staging: a link, a file of root's, a second name, the folder behind a link (x27)
+[13:12:41] step FAILED (1): z3: update refused while staging: a link, a file of root's, a second name, the folder behind a link (x27)
+not run: out of time: -46 s of the budget left
+[13:12:41] step: z3: update: checked, downloaded, verified, swapped, the apps frozen throughout (x27)
+[13:12:41] step FAILED (1): z3: update: checked, downloaded, verified, swapped, the apps frozen throughout (x27)
+not run: out of time: -46 s of the budget left
+[13:12:41] step: z3: update: an older version and a development build are not installed (x27)
+[13:12:41] step FAILED (1): z3: update: an older version and a development build are not installed (x27)
+not run: out of time: -46 s of the budget left
+[13:12:41] step: z3: update: a new helper that does not start is rolled back (x27)
+[13:12:41] step FAILED (1): z3: update: a new helper that does not start is rolled back (x27)
+not run: out of time: -46 s of the budget left
+[13:12:41] step: z3: update refused: a download redirected to a host not on the list (x27)
+[13:12:41] step FAILED (1): z3: update refused: a download redirected to a host not on the list (x27)
+not run: out of time: -46 s of the budget left
+[13:12:41] step: z3: update: the test trust and the stand-in for GitHub are gone (x27)
+[13:12:41] step FAILED (1): z3: update: the test trust and the stand-in for GitHub are gone (x27)
+not run: out of time: -46 s of the budget left
+[13:12:41] step: z3: Mullvad 2026.6 from its own installer: a root daemon in a root app (x27)
+[13:12:41] step FAILED (1): z3: Mullvad 2026.6 from its own installer: a root daemon in a root app (x27)
+not run: out of time: -46 s of the budget left
+[13:12:41] step: z3: Mullvad disconnected: recognised, frozen, its advice and the self-test's block (x27)
+[13:12:41] step FAILED (1): z3: Mullvad disconnected: recognised, frozen, its advice and the self-test's block (x27)
+not run: out of time: -46 s of the budget left
+[13:12:41] step: z3: Mullvad disconnected: its DNS is not counted as through the VPN (x27)
+[13:12:41] step FAILED (1): z3: Mullvad disconnected: its DNS is not counted as through the VPN (x27)
+not run: out of time: -46 s of the budget left
+[13:12:41] step: z3: Mullvad in its error state: frozen, the window says it blocks the network (x27)
+[13:12:41] step FAILED (1): z3: Mullvad in its error state: frozen, the window says it blocks the network (x27)
+not run: out of time: -46 s of the budget left
+[13:12:41] step: z3: Mullvad uninstalled; the run's own VPN back (x27)
+[13:12:41] step FAILED (1): z3: Mullvad uninstalled; the run's own VPN back (x27)
+not run: out of time: -46 s of the budget left
+[13:12:41] step: z3: the administrator's approval, measured (H1-auth) (x27)
+[13:12:41] step FAILED (1): z3: the administrator's approval, measured (H1-auth) (x27)
+not run: out of time: -46 s of the budget left
+[13:12:41] skip: z3: the agent's own administrator path (x27) (a real click only; the helper's side is measured by the H1-auth step)
+[13:12:42] step: z3: uninstall: the zone is back, nothing is left (x27)
+[13:12:42] step FAILED (1): z3: uninstall: the zone is back, nothing is left (x27)
+not run: out of time: -46 s of the budget left
+[13:12:42] step: z3: uninstall put Location Services and the names back (x27)
+[13:12:42] step FAILED (1): z3: uninstall put Location Services and the names back (x27)
+not run: out of time: -47 s of the budget left
+[13:12:42] verdict: Z3 = FAIL (see the z3 steps)
+/Users/runner/work/zonecloak/zonecloak/ci/z3update.sh: line 258: 34549 Terminated: 15          [ "$failed" -eq 0 ]

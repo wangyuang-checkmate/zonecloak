@@ -1,0 +1,11 @@
+the helper's status did not come to say: s.get('fixes', {}).get('localNetworkDetailsHidden') == 'applied' (within 90 s; last answer in data/z3-status-lan-lease-on.json)
+the service is not set up by hand
+the service's DHCP state still holds options
+ipconfig still gives the network's DNS
+admin renew-lease failed
+no renewal was started
+the lease was not kept again after the renewal
+the helper's status did not come to say: s.get('fixes', {}).get('localNetworkDetailsHidden') == 'applied' (within 60 s; last answer in data/z3-status-lan-lease-renewed.json)
+the service is not set up by hand after the renewal
+the stopping helper did not give the lease back
+the helper's status did not come to say: s.get('fixes', {}).get('localNetworkDetailsHidden') == 'applied' (within 90 s; last answer in data/z3-status-lan-lease-restarted.json)
