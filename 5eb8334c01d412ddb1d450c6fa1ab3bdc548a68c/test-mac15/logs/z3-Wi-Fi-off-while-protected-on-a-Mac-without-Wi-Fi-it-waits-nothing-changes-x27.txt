@@ -1,0 +1,1 @@
+the helper's status did not come to say: s.get('fixes', {}).get('wifiOffWhileProtected') == 'pending' and s.get('wifiPower') == 'noWiFi' (within 60 s; last answer in data/z3-status-priv-wifi-on.json)

@@ -1,0 +1,8 @@
+ZoneCloak Helper responded and ran its read-only diagnostics. See the Privacy Check page: zonecloak show check
+[Warning] System Integrity Protection
+[Warning] Time zone copy in Preboot
+  [Passed] Time zone list
+  [Passed] DNS service on your Mac
+  [Passed] Location Services
+  [Passed] Automatic time zone
+  [Passed] ZoneCloak's signature

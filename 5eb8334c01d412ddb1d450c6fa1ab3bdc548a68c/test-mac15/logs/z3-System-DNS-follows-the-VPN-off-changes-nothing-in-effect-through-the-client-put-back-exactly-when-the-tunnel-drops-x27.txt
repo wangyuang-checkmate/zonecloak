@@ -1,0 +1,39 @@
+the services' DNS did not follow the VPN to the client's resolver
+the helper's status did not come to say: s.get('fixes', {}).get('systemDNSFollowsVPN') == 'applied' (within 60 s; last answer in data/z3-status-dns-follow-on.json)
+the window does not say the fix is in effect
+the window does not say the settings were put back
+a list set by hand was not pointed at the client's resolver
+the fix was not applied again when the client came back
+the helper's status did not come to say: s.get('fixes', {}).get('systemDNSFollowsVPN') == 'applied' (within 60 s; last answer in data/z3-status-dns-follow-user-on.json)
+the helper did not note the setting it leaves to the user
+the helper did not take back a setting that holds the fix's value again
+a setting that held the fix's value again was not put back at the drop
+the helper's status did not come to say: s.get('fixes', {}).get('systemDNSFollowsVPN') == 'applied' (within 60 s; last answer in data/z3-status-dns-follow-user-on-again.json)
+the helper's status did not come to say: s.get('fixes', {}).get('systemDNSFollowsVPN') == 'applied' (within 60 s; last answer in data/z3-status-dns-follow-tunnel-servers.json)
+the helper's status did not come to say: s.get('fixes', {}).get('systemDNSFollowsVPN') == 'applied' (within 60 s; last answer in data/z3-status-dns-follow-before-stop.json)
+the helper did not put the settings back as it stopped
+the helper that ran again did not apply the fix again
+the helper's status did not come to say: s.get('fixes', {}).get('systemDNSFollowsVPN') == 'applied' (within 60 s; last answer in data/z3-status-dns-follow-after-stop.json)
+the primary service's DNS changed though the helper was killed
+the helper's status did not come to say: s.get('fixes', {}).get('systemDNSFollowsVPN') == 'applied' (within 60 s; last answer in data/z3-status-dns-follow-after-kill.json)
+the helper's status did not come to say: not s.get('lock', {}).get('frozen') and s.get('exit', {}).get('state') == 'confirmed' (within 240 s; last answer in data/z3-status-dns-follow-done.json)
+DNS configuration
+
+resolver #1
+  nameserver[0] : 198.18.0.2
+  flags    : Request A records
+  reach    : 0x00000002 (Reachable)
+
+resolver #2
+  domain   : local
+  options  : mdns
+  timeout  : 5
+  flags    : Request A records
+  reach    : 0x00000000 (Not Reachable)
+  order    : 300000
+
+resolver #3
+  domain   : 254.169.in-addr.arpa
+  options  : mdns
+  timeout  : 5
+  flags    : Request A records

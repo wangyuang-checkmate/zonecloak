@@ -1,0 +1,8 @@
+2026-12-13 07:11:20.709 sysadminctl[79044:332404] ----------------------------
+2026-12-13 07:11:20.709 sysadminctl[79044:332404] No clear text password or interactive option was specified (adduser, change/reset password will not allow user to use FDE) !
+2026-12-13 07:11:20.709 sysadminctl[79044:332404] ----------------------------
+2026-12-13 07:11:20.939 sysadminctl[79044:332404] Killing all processes for UID 502
+2026-12-13 07:11:20.941 sysadminctl[79044:332404] Removing zcz3admin's home at /Users/zcz3admin
+2026-12-13 07:11:20.967 sysadminctl[79044:332404] Deleting Public share point for zcz3admin
+2026-12-13 07:11:20.993 sysadminctl[79044:332404] Deleting record for zcz3admin
+2026-12-13 07:11:21.008 sysadminctl[79044:332404] AOSKit INFO: Disabling BTMM for user, no zone found for uid=502, usersToZones: (null)

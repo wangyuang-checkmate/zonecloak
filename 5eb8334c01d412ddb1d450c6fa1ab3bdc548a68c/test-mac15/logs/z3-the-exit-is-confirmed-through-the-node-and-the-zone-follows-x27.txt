@@ -1,0 +1,6 @@
+the helper's status did not come to say: s.get('exit', {}).get('state') == 'confirmed' and s.get('acceptedZone') (within 300 s; last answer in data/z3-status-follow.json)
+2026-12-13T12:12:08Z the exit check: unconfirmed
+2026-12-13T12:12:34Z the exit check: unconfirmed
+2026-12-13T12:12:47Z the exit check: unconfirmed
+2026-12-13T12:12:57Z the exit check: unconfirmed
+2026-12-13T12:13:00Z the exit check: unconfirmed
