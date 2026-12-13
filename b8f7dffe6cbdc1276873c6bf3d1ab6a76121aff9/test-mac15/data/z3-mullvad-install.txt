@@ -1,0 +1,3 @@
+installer: Package name is Mullvad VPN
+installer: Installing at base path /
+installer: The install was successful.
