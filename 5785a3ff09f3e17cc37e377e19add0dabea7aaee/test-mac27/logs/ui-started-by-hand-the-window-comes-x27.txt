@@ -1,3 +1,0 @@
-the window is open
-2026-12-10T00:18:34Z window at start: no (started to answer a command)
-2026-12-10T00:18:52Z window at start: yes (opened by a person)

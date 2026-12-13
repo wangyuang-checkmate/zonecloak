@@ -1,1 +1,0 @@
-a fresh install does not want the neutral time server
