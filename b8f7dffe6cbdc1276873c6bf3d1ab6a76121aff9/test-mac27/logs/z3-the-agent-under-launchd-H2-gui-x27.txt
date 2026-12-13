@@ -1,0 +1,1 @@
+launchd did not bring the agent back within 30 s after quit
