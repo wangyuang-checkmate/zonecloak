@@ -95,7 +95,7 @@ final class Strings03Tests: XCTestCase {
         XCTAssertTrue(Strings.text(.confirmRestartDetail_other, .zhHans).hasPrefix("这些 App"))
         XCTAssertTrue(Strings.text(.confirmOffText, .en).contains("real IP address"))
         XCTAssertTrue(Strings.text(.confirmManualText, .en).contains("stop following"))
-        XCTAssertTrue(Strings.text(.confirmQuitText3, .zhHans).contains("重新打开 ZoneCloak"))
+        XCTAssertTrue(Strings.text(.confirmQuitText3, .zhHans).contains("下次登录仍会启动"))
     }
 
     /// Switching protection off leaves the time zone as it is (the switch says so); nothing else

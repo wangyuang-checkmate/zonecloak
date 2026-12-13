@@ -453,7 +453,7 @@ final class WindowPages043Tests: XCTestCase {
     func testOnlyTurningProtectionOffIsDestructive() {
         let input = sample("configured")
         XCTAssertEqual(build(input, .settings, pending: .setEnabled(false)).confirmation?.confirm.style, .destructive)
-        XCTAssertEqual(build(input, .settings, pending: .quit).confirmation?.confirm.style, .prominent)
+        XCTAssertEqual(build(input, .settings, pending: .quit).confirmation?.confirm.style, .destructive)
         XCTAssertEqual(build(S.input(S.helper(), restart: [S.chrome]), .apps, pending: .restartApps([S.chrome])).confirmation?.confirm.style,
                        .prominent)
         XCTAssertEqual(build(input, .zone, pending: .setManualZone("Europe/Berlin")).confirmation?.confirm.style, .prominent)

@@ -4379,8 +4379,10 @@ class StaticTests(unittest.TestCase):
         # helper's fixes back names: it is printed, never fetched.
         named = [line.strip() for line in urls if "uninstall.sh | bash" in line]
         self.assertEqual(named, ['"curl -fsSL https://github.com/$repo/releases/download/v$version/uninstall.sh | bash" ;;'])
-        self.assertEqual([line for line in urls if "uninstall.sh | bash" not in line],
+        self.assertEqual([line for line in urls if "uninstall.sh | bash" not in line and "identity=" not in line],
                          ['  url="https://github.com/$repo/releases/download/v$version/$zip_name"'])
+        self.assertEqual([line.strip() for line in urls if "identity=" in line],
+                         ['identity="https://github.com/$repo/.github/workflows/ci.yml@refs/heads/main"'])
         self.assertEqual(len([line for _, line in code_lines(TEMPLATE) if re.search(r"\bcurl\b.*\$url", line)]), 1)
 
     def test_packaging_lines_produce_the_installer_the_other_tests_run(self):

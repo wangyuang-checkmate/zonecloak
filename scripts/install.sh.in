@@ -1485,7 +1485,7 @@ main() {
     fi
     [ -n "$gh_tool" ] && [ -x "$gh_tool" ] || \
       fail "需要 GitHub CLI（gh）来验证发布来源；请先安装 gh，再重新运行安装命令" \
-           "GitHub CLI (gh) is required to verify release provenance; install gh, then run this installer again"
+           "GitHub CLI (gh) is required to verify release provenance. Install gh, then run this installer again"
     step "下载 / Downloading $zip_name"
     zip="$tmp/$zip_name"
     download_error="$(curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -o "$zip" "$url" 2>&1 </dev/null)" \
