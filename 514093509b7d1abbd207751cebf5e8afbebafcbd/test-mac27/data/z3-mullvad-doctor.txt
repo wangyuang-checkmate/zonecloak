@@ -1,1 +1,0 @@
-ZoneCloak Helper responded and ran its read-only diagnostics. See the Privacy Check page: zonecloak show check
