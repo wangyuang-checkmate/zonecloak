@@ -1,0 +1,39 @@
+..................................................................................................................s...................FF......................................................................................................................................................................................s.
+======================================================================
+FAIL: test_every_program_is_checked_before_anything_is_done (__main__.StaticTests.test_every_program_is_checked_before_anything_is_done) (script='install.sh.in')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/runner/work/zonecloak/zonecloak/ci/tests/test_scripts.py", line 4305, in test_every_program_is_checked_before_anything_is_done
+    self.assertEqual(used - checked, set(), "called without having been checked for")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Items in the first set but not the second:
+'install' : called without having been checked for
+
+======================================================================
+FAIL: test_installer_downloads_from_one_place_only (__main__.StaticTests.test_installer_downloads_from_one_place_only)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/runner/work/zonecloak/zonecloak/ci/tests/test_scripts.py", line 4382, in test_installer_downloads_from_one_place_only
+    self.assertEqual([line for line in urls if "uninstall.sh | bash" not in line],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     ['  url="https://github.com/$repo/releases/download/v$version/$zip_name"'])
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['  u[63 chars]ame"', '    identity="https://github.com/$repo[39 chars]in"'] != ['  u[63 chars]ame"']
+
+First list contains 1 additional elements.
+First extra element 1:
+'    identity="https://github.com/$repo/.github/workflows/ci.yml@refs/heads/main"'
+
+- ['  url="https://github.com/$repo/releases/download/v$version/$zip_name"',
+?                                                                          ^
+
++ ['  url="https://github.com/$repo/releases/download/v$version/$zip_name"']
+?                                                                          ^
+
+-  '    '
+-  'identity="https://github.com/$repo/.github/workflows/ci.yml@refs/heads/main"']
+
+----------------------------------------------------------------------
+Ran 320 tests in 381.883s
+
+FAILED (failures=2, skipped=2)
