@@ -1,0 +1,814 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-13 06:47:12.909 A  zonecloak[44275:75b99] (libsystem_info.dylib) Retrieve User by ID
+2026-12-13 06:47:12.910 Df zonecloak[44275:75b99] [com.apple.xpc:connection] [0x1023680e0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-13 06:47:12.910 Df zonecloak[44275:75b9a] [com.apple.xpc:connection] [0x10236b370] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-13 06:47:13.437 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:47:13.437 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:47:14.276 A  zonecloak[44283:75bad] (libsystem_info.dylib) Retrieve User by ID
+2026-12-13 06:47:14.277 Df zonecloak[44283:75bad] [com.apple.xpc:connection] [0x10381c0e0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-13 06:47:14.277 Df zonecloak[44283:75bae] [com.apple.xpc:connection] [0x10381f370] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-13 06:47:15.445 A  zonecloak[44292:75bc4] (libsystem_info.dylib) Retrieve User by ID
+2026-12-13 06:47:15.446 Df zonecloak[44292:75bc4] [com.apple.xpc:connection] [0x105ccc0e0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-13 06:47:15.446 Df zonecloak[44292:75bc9] [com.apple.xpc:connection] [0x105ccf370] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-13 06:47:16.772 A  zonecloak[44575:75dff] (libsystem_info.dylib) Retrieve User by ID
+2026-12-13 06:47:16.772 Df zonecloak[44575:75dff] [com.apple.xpc:connection] [0x103b480e0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-13 06:47:16.772 Df zonecloak[44575:75e00] [com.apple.xpc:connection] [0x103b4b370] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-13 06:47:18.122 A  zonecloak[44582:75e11] (libsystem_info.dylib) Retrieve User by ID
+2026-12-13 06:47:18.123 Df zonecloak[44582:75e11] [com.apple.xpc:connection] [0x1064980e0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-13 06:47:18.123 Df zonecloak[44582:75e12] [com.apple.xpc:connection] [0x10649b370] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-13 06:47:18.441 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:47:18.441 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:47:19.488 A  zonecloak[44591:75e26] (libsystem_info.dylib) Retrieve User by ID
+2026-12-13 06:47:19.489 Df zonecloak[44591:75e26] [com.apple.xpc:connection] [0x1020e40e0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-13 06:47:19.489 Df zonecloak[44591:75e27] [com.apple.xpc:connection] [0x1020e7370] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-13 06:47:20.772 A  zonecloak[44598:75e39] (libsystem_info.dylib) Retrieve User by ID
+2026-12-13 06:47:20.773 Df zonecloak[44598:75e39] [com.apple.xpc:connection] [0x1031480e0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-13 06:47:20.774 Df zonecloak[44598:75e3a] [com.apple.xpc:connection] [0x10314b370] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-13 06:47:22.087 A  zonecloak[44610:75e5b] (libsystem_info.dylib) Retrieve User by ID
+2026-12-13 06:47:22.088 Df zonecloak[44610:75e5b] [com.apple.xpc:connection] [0x1062180e0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-13 06:47:22.089 Df zonecloak[44610:75e5c] [com.apple.xpc:connection] [0x10621b370] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-13 06:47:23.407 A  zonecloak[44617:75e6e] (libsystem_info.dylib) Retrieve User by ID
+2026-12-13 06:47:23.407 Df zonecloak[44617:75e6e] [com.apple.xpc:connection] [0x101bb80e0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-13 06:47:23.407 Df zonecloak[44617:75e6f] [com.apple.xpc:connection] [0x101bbb370] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-13 06:47:23.448 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:47:23.448 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:47:26.631 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:47:28.462 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:47:28.462 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:47:29.169 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:47:33.471 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:47:33.471 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:47:38.475 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:47:38.475 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:47:43.487 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:47:43.487 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:47:48.491 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:47:48.491 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:47:53.496 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:47:53.496 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:47:58.498 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:47:58.498 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:48:03.509 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:48:03.509 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:48:08.522 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:48:08.522 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:48:13.530 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:48:13.530 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:48:18.533 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:48:18.533 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:48:23.536 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:48:23.536 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:48:28.538 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:48:28.538 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:48:33.559 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:48:33.559 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:48:38.576 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:48:38.576 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:48:43.593 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:48:43.593 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:48:48.614 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:48:48.614 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:48:53.631 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:48:53.631 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:48:58.646 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:48:58.646 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:49:03.649 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:49:03.649 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:49:05.793 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:49:07.802 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:49:08.661 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:49:08.661 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:49:13.674 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:49:13.674 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:49:18.683 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:49:18.683 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:49:23.698 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:49:23.698 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:49:28.714 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:49:28.714 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:49:33.725 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:49:33.725 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:49:38.734 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:49:38.734 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:49:43.755 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:49:43.755 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:49:48.770 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:49:48.770 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:49:53.782 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:49:53.782 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:49:58.797 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:49:58.797 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:50:03.807 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:50:03.807 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:50:08.824 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:50:08.824 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:50:13.837 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:50:13.837 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:50:18.840 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:50:18.840 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:50:23.855 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:50:23.855 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:50:28.875 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:50:28.875 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:50:33.887 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:50:33.887 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:50:38.903 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:50:38.903 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:50:43.920 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:50:43.920 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:50:48.939 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:50:48.939 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:50:53.960 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:50:53.960 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:50:58.981 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:50:58.981 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:51:03.997 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:51:03.997 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:51:09.008 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:51:09.008 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:51:14.027 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:51:14.027 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:51:19.045 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:51:19.045 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:51:24.056 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:51:24.056 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:51:29.060 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:51:29.060 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:51:34.067 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:51:34.067 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:51:39.086 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:51:39.086 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:51:44.104 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:51:44.104 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:51:48.053 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:51:48.072 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:51:49.130 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:51:49.130 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:51:54.147 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:51:54.147 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:51:59.153 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:51:59.153 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:52:03.313 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:52:03.330 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:52:04.170 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:52:04.170 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:52:09.189 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:52:09.189 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:52:14.205 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:52:14.205 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:52:19.226 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:52:19.226 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:52:24.241 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:52:24.241 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:52:29.247 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:52:29.247 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:52:34.261 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:52:34.261 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:52:35.067 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:52:39.273 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:52:39.273 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:52:44.286 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:52:44.286 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:52:47.137 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:52:49.305 A  zonecloak[82501:69080] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:52:49.305 Df zonecloak[82501:69080] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:52:54.306 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:52:54.306 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:52:59.323 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:52:59.323 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:53:04.339 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:53:04.339 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:53:09.355 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:53:09.355 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:53:14.374 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:53:14.374 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:53:19.386 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:53:19.386 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:53:24.406 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:53:24.406 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:53:29.422 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:53:29.422 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:53:34.433 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:53:34.433 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:53:39.461 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:53:39.461 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:53:44.474 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:53:44.474 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:53:46.084 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:53:46.137 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:53:49.477 A  zonecloak[82501:7c757] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:53:49.477 Df zonecloak[82501:7c757] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:53:54.487 A  zonecloak[82501:7c757] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:53:54.487 Df zonecloak[82501:7c757] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:53:59.490 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:53:59.490 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:54:01.578 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:54:03.581 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:54:04.502 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:54:04.502 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:54:09.519 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:54:09.519 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:54:14.537 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:54:14.537 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:54:19.539 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:54:19.540 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:54:24.555 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:54:24.555 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:54:29.566 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:54:29.566 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:54:33.693 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:54:33.760 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:54:34.586 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:54:34.586 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:54:35.769 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:54:35.796 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:54:39.589 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:54:39.589 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:54:44.605 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:54:44.605 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:54:49.620 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:54:49.620 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:54:54.627 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:54:54.627 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:54:59.639 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:54:59.639 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:55:04.660 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:55:04.660 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:55:09.673 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:55:09.673 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:55:14.676 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:55:14.676 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:55:19.696 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:55:19.696 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:55:24.703 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:55:24.703 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:55:29.716 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:55:29.716 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:55:34.726 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:55:34.726 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:55:35.344 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:55:39.739 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:55:39.739 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:55:44.750 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:55:44.750 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:55:49.757 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:55:49.757 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:55:54.772 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:55:54.772 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:55:59.780 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:55:59.780 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:56:04.792 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:56:04.792 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:56:09.811 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:56:09.811 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:56:14.828 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:56:14.828 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:56:19.845 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:56:19.845 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:56:24.857 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:56:24.857 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:56:29.874 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:56:29.874 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:56:34.887 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:56:34.887 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:56:39.903 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:56:39.903 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:56:44.913 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:56:44.913 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:56:49.932 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:56:49.932 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:56:54.936 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:56:54.936 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:56:59.941 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:56:59.941 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:57:04.947 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:57:04.947 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:57:09.953 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:57:09.953 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:57:14.955 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:57:14.955 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:57:19.972 A  zonecloak[82501:6eb5e] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:57:19.972 Df zonecloak[82501:6eb5e] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:57:24.990 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:57:24.990 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:57:29.995 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:57:29.995 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:57:35.006 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:57:35.006 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:57:40.023 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:57:40.023 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:57:45.037 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:57:45.037 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:57:50.053 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:57:50.053 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:57:55.074 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:57:55.074 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:58:00.081 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:58:00.081 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:58:05.083 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:58:05.083 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:58:10.103 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:58:10.103 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:58:15.104 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:58:15.104 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:58:18.144 Df zonecloak[82501:7dcde] [com.apple.xpc:connection] [0xab8b35540] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-13 06:58:18.144 Df zonecloak[82501:6e149] [com.apple.xpc:connection] [0xab8b35540] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-13 06:58:20.120 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:58:20.120 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:58:20.801 Df zonecloak[82501:7dcde] (libxpc.dylib) Code-signing requirement (cdhash H"88d4ead4350a7d3120fcb340dfbef05a26b7d72a") set on connection
+2026-12-13 06:58:20.801 Df zonecloak[82501:7dcde] [com.apple.xpc:connection] [0xab8b35540] activating connection: mach=true listener=false peer=false name=dev.lumen.helper
+2026-12-13 06:58:20.823 Df zonecloak[82501:6e149] [com.apple.xpc:connection] [0xab8b352c0] activating connection: mach=false listener=false peer=false name=com.apple.CodeSigningHelper
+2026-12-13 06:58:20.824 Df zonecloak[82501:6e149] [com.apple.xpc:connection] [0xab8b352c0] invalidated after the last release of the connection object
+2026-12-13 06:58:20.835 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 06:58:25.141 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:58:25.141 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:58:30.150 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:58:30.150 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:58:35.175 A  zonecloak[82501:6e149] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:58:35.175 Df zonecloak[82501:6e149] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:58:40.187 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:58:40.187 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:58:45.236 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:58:45.236 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:58:50.247 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:58:50.247 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:58:55.291 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:58:55.291 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:59:00.296 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:59:00.296 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:59:05.340 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:59:05.340 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:59:10.353 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:59:10.353 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:59:15.357 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:59:15.357 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:59:20.373 A  zonecloak[82501:81978] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:59:20.373 Df zonecloak[82501:81978] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:59:25.391 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:59:25.391 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:59:30.407 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:59:30.407 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:59:35.418 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:59:35.418 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:59:40.429 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:59:40.429 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:59:45.435 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:59:45.435 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:59:50.451 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:59:50.451 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 06:59:55.465 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 06:59:55.465 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:00:00.486 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:00:00.486 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:00:05.497 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:00:05.497 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:00:10.508 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:00:10.508 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:00:15.528 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:00:15.528 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:00:20.540 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:00:20.540 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:00:25.558 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:00:25.558 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:00:30.571 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:00:30.571 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:00:35.574 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:00:35.574 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:00:40.595 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:00:40.595 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:00:45.607 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:00:45.607 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:00:48.446 Df zonecloak[82501:7dcde] [com.apple.xpc:connection] [0xab8b35540] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-13 07:00:48.446 Df zonecloak[82501:7dcde] [com.apple.xpc:connection] [0xab8b35540] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-13 07:00:50.622 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:00:50.622 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:00:51.277 Df zonecloak[82501:8405a] (libxpc.dylib) Code-signing requirement (cdhash H"88d4ead4350a7d3120fcb340dfbef05a26b7d72a") set on connection
+2026-12-13 07:00:51.277 Df zonecloak[82501:8405a] [com.apple.xpc:connection] [0xab8b35540] activating connection: mach=true listener=false peer=false name=dev.lumen.helper
+2026-12-13 07:00:51.292 Df zonecloak[82501:7dcde] [com.apple.xpc:connection] [0xab8b352c0] activating connection: mach=false listener=false peer=false name=com.apple.CodeSigningHelper
+2026-12-13 07:00:51.293 Df zonecloak[82501:7dcde] [com.apple.xpc:connection] [0xab8b352c0] invalidated after the last release of the connection object
+2026-12-13 07:00:51.305 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 07:00:55.624 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:00:55.624 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:01:00.640 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:01:00.640 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:01:05.654 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:01:05.654 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:01:10.673 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:01:10.673 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:01:15.677 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:01:15.677 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:01:20.689 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:01:20.689 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:01:25.703 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:01:25.703 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:01:30.715 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:01:30.715 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:01:35.721 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:01:35.721 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:01:40.726 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:01:40.726 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:01:45.741 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:01:45.741 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:01:50.339 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 07:01:50.356 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 07:01:50.752 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:01:50.752 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:01:51.318 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 07:01:52.348 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 07:01:55.763 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:01:55.763 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:02:00.766 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:02:00.766 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:02:05.780 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:02:05.780 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:02:10.791 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:02:10.791 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:02:15.805 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:02:15.805 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:02:20.806 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:02:20.806 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:02:25.820 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:02:25.820 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:02:30.821 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:02:30.821 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:02:35.840 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:02:35.840 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:02:40.850 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:02:40.850 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:02:45.862 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:02:45.862 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:02:50.879 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:02:50.879 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:02:55.897 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:02:55.897 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:03:00.906 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:03:00.906 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:03:05.925 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:03:05.925 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:03:10.939 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:03:10.939 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:03:15.952 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:03:15.952 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:03:20.971 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:03:20.971 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:03:25.983 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:03:25.983 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:03:30.996 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:03:30.996 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:03:36.004 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:03:36.004 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:03:41.014 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:03:41.014 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:03:46.029 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:03:46.029 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:03:51.053 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:03:51.053 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:03:56.075 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:03:56.075 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:04:01.109 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:04:01.109 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:04:06.124 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:04:06.124 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:04:11.177 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:04:11.177 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:04:16.198 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:04:16.198 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:04:21.228 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:04:21.228 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:04:26.239 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:04:26.239 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:04:31.294 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:04:31.294 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:04:36.302 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:04:36.302 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:04:41.353 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:04:41.353 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:04:46.357 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:04:46.357 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:04:51.410 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:04:51.410 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:04:56.422 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:04:56.422 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:05:01.467 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:05:01.467 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:05:06.486 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:05:06.486 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:05:11.540 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:05:11.540 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:05:16.544 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:05:16.544 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:05:21.569 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:05:21.569 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:05:26.583 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:05:26.583 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:05:31.625 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:05:31.625 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:05:36.637 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:05:36.637 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:05:41.679 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:05:41.679 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:05:46.681 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:05:46.681 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:05:51.721 A  zonecloak[82501:8405a] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:05:51.721 Df zonecloak[82501:8405a] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:05:55.257 Df zonecloak[82501:8405a] [com.apple.xpc:connection] [0xab8b35540] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-13 07:05:55.257 Df zonecloak[82501:7dcde] [com.apple.xpc:connection] [0xab8b35540] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-13 07:05:56.735 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:05:56.735 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:05:58.041 Df zonecloak[82501:7dcde] (libxpc.dylib) Code-signing requirement (cdhash H"88d4ead4350a7d3120fcb340dfbef05a26b7d72a") set on connection
+2026-12-13 07:05:58.041 Df zonecloak[82501:7dcde] [com.apple.xpc:connection] [0xab8b35540] activating connection: mach=true listener=false peer=false name=dev.lumen.helper
+2026-12-13 07:05:58.062 Df zonecloak[82501:8405a] [com.apple.xpc:connection] [0xab8b352c0] activating connection: mach=false listener=false peer=false name=com.apple.CodeSigningHelper
+2026-12-13 07:05:58.063 Df zonecloak[82501:8405a] [com.apple.xpc:connection] [0xab8b352c0] invalidated after the last release of the connection object
+2026-12-13 07:05:58.077 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 07:06:01.763 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:06:01.763 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:06:06.766 A  zonecloak[82501:857a7] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:06:06.766 Df zonecloak[82501:857a7] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:06:11.807 A  zonecloak[82501:857a7] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:06:11.807 Df zonecloak[82501:857a7] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:06:16.809 A  zonecloak[82501:857a7] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:06:16.809 Df zonecloak[82501:857a7] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:06:21.861 A  zonecloak[82501:857a7] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:06:21.861 Df zonecloak[82501:857a7] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:06:26.863 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:06:26.863 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:06:31.910 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:06:31.910 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:06:36.926 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:06:36.926 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:06:41.954 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:06:41.954 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:06:46.968 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:06:46.968 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:06:52.016 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:06:52.016 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:06:57.023 A  zonecloak[82501:8b8f8] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:06:57.023 Df zonecloak[82501:8b8f8] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:07:02.029 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:07:02.029 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:07:07.037 A  zonecloak[82501:8b8f8] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:07:07.037 Df zonecloak[82501:8b8f8] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:07:12.042 A  zonecloak[82501:8b8f8] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:07:12.042 Df zonecloak[82501:8b8f8] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:07:17.066 A  zonecloak[82501:8b8f8] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:07:17.066 Df zonecloak[82501:8b8f8] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:07:22.120 A  zonecloak[82501:8b8f8] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:07:22.120 Df zonecloak[82501:8b8f8] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:07:27.131 A  zonecloak[82501:8b8f8] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:07:27.131 Df zonecloak[82501:8b8f8] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:07:32.139 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:07:32.139 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:07:37.144 A  zonecloak[82501:8b8f8] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:07:37.144 Df zonecloak[82501:8b8f8] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:07:42.153 A  zonecloak[82501:8b8f8] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:07:42.153 Df zonecloak[82501:8b8f8] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:07:47.168 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:07:47.168 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:07:52.177 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:07:52.177 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:07:57.198 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:07:57.198 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:08:02.207 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:08:02.207 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:08:07.216 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:08:07.216 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:08:12.234 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:08:12.234 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:08:17.241 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:08:17.241 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:08:22.253 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:08:22.253 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:08:27.272 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:08:27.272 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:08:32.281 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:08:32.281 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:08:37.285 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:08:37.285 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:08:42.296 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:08:42.296 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:08:47.298 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:08:47.298 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:08:52.304 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:08:52.304 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:08:57.320 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:08:57.320 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:09:02.337 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:09:02.337 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:09:07.347 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:09:07.347 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:09:12.359 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:09:12.359 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:09:17.373 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:09:17.373 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:09:22.386 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:09:22.386 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:09:27.395 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:09:27.395 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:09:32.416 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:09:32.416 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:09:37.424 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:09:37.424 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:09:42.430 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:09:42.430 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:09:47.442 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:09:47.442 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:09:52.456 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:09:52.456 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:09:57.471 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:09:57.471 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:10:02.472 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:10:02.472 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:10:07.483 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:10:07.483 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:10:12.495 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:10:12.495 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:10:17.506 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:10:17.506 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:10:22.517 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:10:22.517 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:10:27.528 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:10:27.528 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:10:32.540 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:10:32.540 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:10:37.561 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:10:37.561 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:10:42.561 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:10:42.561 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:10:47.568 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:10:47.568 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:10:52.577 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:10:52.577 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:10:57.581 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:10:57.581 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:11:02.593 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:11:02.593 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:11:07.610 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:11:07.610 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:11:12.624 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:11:12.624 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:11:14.768 Df zonecloak[82501:52f77] [com.apple.network:] networkd_settings_read_from_file_locked initialized networkd settings by reading plist directly
+2026-12-13 07:11:14.768 Df zonecloak[82501:52f77] [com.apple.network:] networkd_settings_read_from_file_locked initialized networkd settings by reading plist directly
+2026-12-13 07:11:14.769 Df zonecloak[82501:52f77] [com.apple.CFNetwork:Default] Task <B93E705A-2CE6-448F-8FED-57AC83785143>.<1> resuming, timeouts(30.0, 600.0) qos(0x15) voucher((null)) activity(00000000-0000-0000-0000-000000000000)
+2026-12-13 07:11:14.769 A  zonecloak[82501:52f77] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-13 07:11:14.771 Df zonecloak[82501:8cdc0] [com.apple.AppSSO:SOConfigurationClient] -[SOConfigurationClient init]  on <private>
+2026-12-13 07:11:14.771 Df zonecloak[82501:8cdc0] [com.apple.xpc:connection] [0xab8b352c0] activating connection: mach=true listener=false peer=false name=com.apple.AppSSO.service-xpc
+2026-12-13 07:11:14.771 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 07:11:14.771 Df zonecloak[82501:8cdc0] [com.apple.AppSSO:SOServiceConnection] <SOServiceConnection: 0xab89c7da0>: new XPC connection
+2026-12-13 07:11:14.775 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Connection 0: creating secure tcp or quic connection
+2026-12-13 07:11:14.776 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Connection 1: enabling TLS
+2026-12-13 07:11:14.776 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Connection 1: starting, TC(0x0)
+2026-12-13 07:11:14.777 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1 2777EA4D-F649-4B83-B71C-C1CF448015CC Hostname#679b5acc:443 quic-connection, url hash: dd807c47, definite, attribution: developer, context: com.apple.CFNetwork.NSURLSession.{D697A87E-B297-4170-938E-315D226D3BCF}{(null)}{Y}{3}{0x0} (sensitive), proc: 071C0D7E-E805-3788-95FB-310E4DEAA481, delegated upid: 0] start
+2026-12-13 07:11:14.777 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1 Hostname#679b5acc:443 initial parent-flow ((null))] event: path:start @0.000s
+2026-12-13 07:11:14.779 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1 Hostname#679b5acc:443 waiting parent-flow (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: path:satisfied @0.002s, uuid: F87BB421-4A01-4294-A0B0-19D822AA6979
+2026-12-13 07:11:14.779 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1 Hostname#679b5acc:443 in_progress parent-flow (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: flow:start_connect @0.002s
+2026-12-13 07:11:14.779 Df zonecloak[82501:8cdc0] [com.apple.network:connection] nw_connection_report_state_with_handler_on_nw_queue [C1] reporting state preparing
+2026-12-13 07:11:14.780 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1 Hostname#679b5acc:443 in_progress parent-flow (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: flow:start_child @0.002s
+2026-12-13 07:11:14.780 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1 Hostname#679b5acc:443 initial path ((null))] event: path:start @0.002s
+2026-12-13 07:11:14.780 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1 Hostname#679b5acc:443 waiting path (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: path:satisfied @0.002s, uuid: F87BB421-4A01-4294-A0B0-19D822AA6979
+2026-12-13 07:11:14.780 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1 Hostname#679b5acc:443 in_progress transform (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: transform:start @0.002s
+2026-12-13 07:11:14.780 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1.1 Hostname#679b5acc:443 initial path ((null))] event: path:start @0.003s
+2026-12-13 07:11:14.780 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1.1 Hostname#679b5acc:443 waiting path (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: path:satisfied @0.003s, uuid: A8C8AF70-17FD-45CB-85D6-A3A30D8084DC
+2026-12-13 07:11:14.781 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1.1 Hostname#679b5acc:443 in_progress resolver (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: resolver:start_dns @0.004s
+2026-12-13 07:11:14.781 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Task <B93E705A-2CE6-448F-8FED-57AC83785143>.<1> setting up Connection 1
+2026-12-13 07:11:14.781 Df zonecloak[82501:7dcde] [com.apple.xpc:connection] [0xab8b35b80] activating connection: mach=true listener=false peer=false name=com.apple.dnssd.service
+2026-12-13 07:11:14.783 Df zonecloak[82501:8cdc0] [com.apple.network:connection] nw_endpoint_resolver_update [C1.1.1 Hostname#679b5acc:443 in_progress resolver (satisfied (Path is satisfied), interface: en0, ipv4, dns)] Adding endpoint handler for IPv4#bed9ffbf:443
+2026-12-13 07:11:14.783 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1.1 Hostname#679b5acc:443 in_progress resolver (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: resolver:receive_dns @0.006s
+2026-12-13 07:11:14.783 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1.1.1 IPv4#bed9ffbf:443 initial path ((null))] event: path:start @0.006s
+2026-12-13 07:11:14.783 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1.1.1 IPv4#bed9ffbf:443 waiting path (satisfied (Path is satisfied), interface: utun4, dns)] event: path:satisfied @0.006s, uuid: 7F1A5A3B-8115-494F-BB66-92B0CC323706
+2026-12-13 07:11:14.784 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1.1.1 IPv4#bed9ffbf:443 in_progress socket-flow (satisfied (Path is satisfied), interface: utun4, dns)] event: flow:start_connect @0.007s
+2026-12-13 07:11:14.785 Df zonecloak[82501:8cdc0] [com.apple.network:connection] nw_socket_handle_socket_event [C1.1.1.1:3] Socket received CONNECTED event
+2026-12-13 07:11:14.785 Df zonecloak[82501:8cdc0] [com.apple.network:connection] nw_flow_connected [C1.1.1.1 IPv4#bed9ffbf:443 in_progress socket-flow (satisfied (Path is satisfied), viable, interface: utun4, dns)] Transport protocol connected (socket)
+2026-12-13 07:11:14.785 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1.1.1 IPv4#bed9ffbf:443 in_progress socket-flow (satisfied (Path is satisfied), viable, interface: utun4, dns)] event: flow:finish_transport @0.008s
+2026-12-13 07:11:14.785 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_session_apply_protocol_options_for_transport_block_invoke(2367) [C1.1.1.1:2][0xab9b8eae0] TLS configured [server(0) min_version(0x0303) max_version(0x0304) name(redacted) tickets(false) false_start(false) enforce_ev(false) enforce_ats(false) ats_non_pfs_ciphersuite_allowed(false) cc_mode_enforced(false) ech(false) pqtls(true), pake(false) skip_ats_trust(false)]
+2026-12-13 07:11:14.786 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_info_handler(2806) [C1.1.1.1:2][0xab9b8eae0] Client handshake started
+2026-12-13 07:11:14.786 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0xab9b8eae0] Client handshake state: TLS client enter_early_data
+2026-12-13 07:11:14.786 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0xab9b8eae0] Client handshake state: TLS client read_server_hello
+2026-12-13 07:11:14.834 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0xab9b8eae0] Client handshake state: TLS 1.3 client read_hello_retry_request
+2026-12-13 07:11:14.834 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0xab9b8eae0] Client handshake state: TLS 1.3 client read_server_hello
+2026-12-13 07:11:14.834 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0xab9b8eae0] Client handshake state: TLS 1.3 client read_encrypted_extensions
+2026-12-13 07:11:14.834 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0xab9b8eae0] Client handshake state: TLS 1.3 client read_certificate_request
+2026-12-13 07:11:14.834 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0xab9b8eae0] Client handshake state: TLS 1.3 client read_server_certificate
+2026-12-13 07:11:14.834 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0xab9b8eae0] Client handshake state: TLS 1.3 client read_server_certificate_verify
+2026-12-13 07:11:14.834 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_evaluate_trust_async(2249) [C1.1.1.1:2][0xab9b8eae0] Performing external trust evaluation
+2026-12-13 07:11:14.834 A  zonecloak[82501:8cdc0] (Security) SecKeyCopyPublicBytes
+2026-12-13 07:11:14.834 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_evaluate_trust_async_external(2234) [C1.1.1.1:2][0xab9b8eae0] Asyncing for external verify block
+2026-12-13 07:11:14.834 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Connection 1: asked to evaluate TLS Trust
+2026-12-13 07:11:14.835 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Task <B93E705A-2CE6-448F-8FED-57AC83785143>.<1> auth completion disp=1 cred=0x0
+2026-12-13 07:11:14.837 Df zonecloak[82501:8cdc0] [com.apple.securityd:trust] (Trust 0xab8c0f6c0) No pending evals, starting
+2026-12-13 07:11:14.837 A  zonecloak[82501:8cdc0] (Security) SecTrustEvaluateIfNecessaryFastAsync
+2026-12-13 07:11:14.837 Df zonecloak[82501:8cdc0] [com.apple.securityd:keychain] Enabling System Keychain Always due to platform
+2026-12-13 07:11:14.837 Df zonecloak[82501:8cdc0] [com.apple.xpc:connection] [0xab8b35e00] activating connection: mach=true listener=false peer=false name=com.apple.trustd.agent
+2026-12-13 07:11:14.838 Df zonecloak[82501:8cdc0] [com.apple.securityd:trust] (Trust 0xab8c0f6c0) Completed async eval kickoff
+2026-12-13 07:11:14.844 Df zonecloak[82501:8ced1] [com.apple.securityd:trust] (Trust 0xab8c0f6c0) trustd returned 4
+2026-12-13 07:11:14.844 Df zonecloak[82501:8ced1] [com.apple.CFNetwork:Default] System Trust Evaluation yielded status(0)
+2026-12-13 07:11:14.844 Df zonecloak[82501:8ced1] [com.apple.securityd:trust] (Trust 0xab8c0f240) No pending evals, starting
+2026-12-13 07:11:14.844 A  zonecloak[82501:8ced1] (Security) SecTrustEvaluateIfNecessaryFastAsync
+2026-12-13 07:11:14.844 Df zonecloak[82501:8ced1] [com.apple.securityd:trust] (Trust 0xab8c0f240) Completed async eval kickoff
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.securityd:trust] (Trust 0xab8c0f240) trustd returned 4
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Connection 1: TLS Trust result 0
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_evaluate_trust_async_external_block_invoke_3(2148) [C1.1.1.1:2][0xab9b8eae0] Returning from external verify block with result: true
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_certificate_verify_callback(2430) [C1.1.1.1:2][0xab9b8eae0] Certificate verification result: OK
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0xab9b8eae0] Client handshake state: TLS 1.3 client read_server_finished
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0xab9b8eae0] Client handshake state: TLS 1.3 client send_end_of_early_data
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0xab9b8eae0] Client handshake state: TLS 1.3 client send_client_encrypted_extensions
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0xab9b8eae0] Client handshake state: TLS 1.3 client send_client_certificate
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0xab9b8eae0] Client handshake state: TLS 1.3 client complete_second_flight
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0xab9b8eae0] Client handshake state: TLS 1.3 client done
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0xab9b8eae0] Client handshake state: TLS client finish_client_handshake
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_info_handler(2823) [C1.1.1.1:2][0xab9b8eae0] Client handshake state: TLS client done
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] boringssl_context_info_handler(2812) [C1.1.1.1:2][0xab9b8eae0] Client handshake done
+2026-12-13 07:11:14.846 A  zonecloak[82501:8cdc0] (Security) SecKeyCopyPublicBytes
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:boringssl] nw_protocol_boringssl_signal_connected(895) [C1.1.1.1:2][0xab9b8eae0] TLS connected [server(0) version(0x0304) ciphersuite(TLS_AES_128_GCM_SHA256) group(0x11ec) signature_alg(0x0804) alpn(h2) resumed(0) offered_ticket(0) in_early_data(0) early_data_accepted(0) false_started(0) ocsp_received(0) sct_received(0) connect_time(60ms) flight_time(48ms) rtt(48ms) write_stalls(0) read_stalls(2) pake(0x0000)]
+2026-12-13 07:11:14.846 A  zonecloak[82501:8ced1] (Security) SecTrustReportNetworkingAnalytics
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:connection] nw_flow_connected [C1.1.1.1 IPv4#bed9ffbf:443 in_progress socket-flow (satisfied (Path is satisfied), viable, interface: utun4, dns)] Output protocol connected (CFNetworkConnection-2467659586)
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1.1.1 IPv4#bed9ffbf:443 ready socket-flow (satisfied (Path is satisfied), viable, interface: utun4, dns)] event: flow:child_finish_connect @0.069s
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1.1 Hostname#679b5acc:443 ready resolver (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: flow:child_finish_connect @0.069s
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1 Hostname#679b5acc:443 ready transform (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: flow:child_finish_connect @0.069s
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1.1.1 IPv4#bed9ffbf:443 ready socket-flow (satisfied (Path is satisfied), viable, interface: utun4, dns)] event: flow:changed_viability @0.069s
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1.1 Hostname#679b5acc:443 ready resolver (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: flow:changed_viability @0.069s
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1 Hostname#679b5acc:443 ready transform (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: flow:changed_viability @0.069s
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:connection] nw_flow_connected [C1 IPv4#bed9ffbf:443 in_progress parent-flow (satisfied (Path is satisfied), interface: en0, ipv4, dns)] Output protocol connected (endpoint_flow)
+2026-12-13 07:11:14.846 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1 IPv4#bed9ffbf:443 ready parent-flow (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: flow:finish_connect @0.069s
+2026-12-13 07:11:14.847 Df zonecloak[82501:8cdc0] [com.apple.network:connection] nw_connection_report_state_with_handler_on_nw_queue [C1] reporting state ready
+2026-12-13 07:11:14.847 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1 IPv4#bed9ffbf:443 ready parent-flow (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: flow:changed_viability @0.070s
+2026-12-13 07:11:14.847 Df zonecloak[82501:8cdc0] [com.apple.network:connection] nw_connection_send_viability_changed_on_nw_queue [C1] viability_changed_handler(true)
+2026-12-13 07:11:14.847 A  zonecloak[82501:8cdc0] (Security) SecKeyCopyPublicBytes
+2026-12-13 07:11:14.847 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Connection 1: connected successfully
+2026-12-13 07:11:14.847 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Connection 1: TLS handshake complete
+2026-12-13 07:11:14.847 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Connection 1: ready C(N) E(N)
+2026-12-13 07:11:14.847 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1] event: client:connection_reused @0.070s
+2026-12-13 07:11:14.847 Df zonecloak[82501:8cdc0] [com.apple.network:connection] nw_protocol_socket_notify [C1.1.1.1:3] nw_protocol_notification_type_connection_idle is false
+2026-12-13 07:11:14.847 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Task <B93E705A-2CE6-448F-8FED-57AC83785143>.<1> now using Connection 1
+2026-12-13 07:11:14.847 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Connection 1: received viability advisory(Y)
+2026-12-13 07:11:14.848 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Task <B93E705A-2CE6-448F-8FED-57AC83785143>.<1> sent request, body N 0
+2026-12-13 07:11:14.973 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Task <B93E705A-2CE6-448F-8FED-57AC83785143>.<1> received response, status 200 content K
+2026-12-13 07:11:14.973 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Task <B93E705A-2CE6-448F-8FED-57AC83785143>.<1> done using Connection 1
+2026-12-13 07:11:14.973 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1] event: client:connection_idle @0.196s
+2026-12-13 07:11:14.973 Df zonecloak[82501:8cdc0] [com.apple.network:connection] nw_protocol_socket_notify [C1.1.1.1:3] nw_protocol_notification_type_connection_idle is true
+2026-12-13 07:11:14.974 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Task <B93E705A-2CE6-448F-8FED-57AC83785143>.<1> response ended
+2026-12-13 07:11:14.974 Df zonecloak[82501:7dcde] [com.apple.CFNetwork:Summary] Task <B93E705A-2CE6-448F-8FED-57AC83785143>.<1> summary for task success {transaction_duration_ms=199, response_status=200, connection=1, protocol="h2", domain_lookup_duration_ms=2, connect_duration_ms=62, secure_connection_duration_ms=60, private_relay=false, request_start_ms=73, request_duration_ms=0, response_start_ms=198, response_duration_ms=0, request_bytes=124, request_throughput_kbps=12401, response_bytes=753, response_throughput_kbps=6242, cache_hit=false}
+2026-12-13 07:11:14.974 Df zonecloak[82501:7dcde] [com.apple.CFNetwork:Default] Task <B93E705A-2CE6-448F-8FED-57AC83785143>.<1> finished successfully
+2026-12-13 07:11:14.984 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 07:11:17.665 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:11:17.665 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:11:22.677 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:11:22.677 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:11:27.680 A  zonecloak[82501:7dcde] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:11:27.680 Df zonecloak[82501:7dcde] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:11:32.701 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:11:32.701 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:11:37.735 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:11:37.735 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:11:42.736 A  zonecloak[82501:8cdc0] (CoreLocation) CL: CLClientIsLocationServicesEnabled
+2026-12-13 07:11:42.736 Df zonecloak[82501:8cdc0] [com.apple.locationd.Core:Client] {"msg":"CLClientIsLocationServicesEnabled", "event":"activity"}
+2026-12-13 07:11:44.243 Df zonecloak[82501:52f77] [com.apple.FrontBoard:SceneClient] [com.apple.controlcenter:D3DAB4F5-7ABB-4D37-8EFC-FE9FFD61EB6A] Sending action(s) in update: NSSceneFenceAction
+2026-12-13 07:11:44.370 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1.1.1 IPv4#bed9ffbf:443 ready socket-flow (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: path:satisfied_change @29.593s, uuid: 7F1A5A3B-8115-494F-BB66-92B0CC323706
+2026-12-13 07:11:44.370 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1.1 Hostname#679b5acc:443 ready resolver (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: path:satisfied_change @29.593s, uuid: A8C8AF70-17FD-45CB-85D6-A3A30D8084DC
+2026-12-13 07:11:44.370 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1 Hostname#679b5acc:443 ready transform (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: path:satisfied_change @29.593s, uuid: F87BB421-4A01-4294-A0B0-19D822AA6979
+2026-12-13 07:11:44.370 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1 IPv4#bed9ffbf:443 ready parent-flow (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: path:satisfied_change @29.593s, uuid: F87BB421-4A01-4294-A0B0-19D822AA6979
+2026-12-13 07:11:44.370 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1.1.1 IPv4#bed9ffbf:443 ready socket-flow (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: flow:changed_viability @29.593s
+2026-12-13 07:11:44.370 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1.1 Hostname#679b5acc:443 ready resolver (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: flow:changed_viability @29.593s
+2026-12-13 07:11:44.370 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1 Hostname#679b5acc:443 ready transform (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: flow:changed_viability @29.593s
+2026-12-13 07:11:44.370 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1 IPv4#bed9ffbf:443 ready parent-flow (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: flow:changed_viability @29.593s
+2026-12-13 07:11:44.370 Df zonecloak[82501:8cdc0] [com.apple.network:connection] nw_connection_update_better_path_locked_on_nw_queue [C1] Better alternate path available
+2026-12-13 07:11:44.370 Df zonecloak[82501:8cdc0] [com.apple.network:connection] nw_connection_send_better_path_changed_on_nw_queue [C1] No better_path_available_handler. better_path_available = true
+2026-12-13 07:11:44.370 Df zonecloak[82501:8cdc0] [com.apple.network:connection] nw_connection_send_viability_changed_on_nw_queue [C1] viability_changed_handler(false)
+2026-12-13 07:11:44.370 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1.1 Hostname#679b5acc:443 ready resolver (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: path:satisfied_change @29.593s, uuid: A8C8AF70-17FD-45CB-85D6-A3A30D8084DC
+2026-12-13 07:11:44.370 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1 Hostname#679b5acc:443 ready transform (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: path:satisfied_change @29.593s, uuid: F87BB421-4A01-4294-A0B0-19D822AA6979
+2026-12-13 07:11:44.370 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1 IPv4#bed9ffbf:443 ready parent-flow (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: path:satisfied_change @29.593s, uuid: F87BB421-4A01-4294-A0B0-19D822AA6979
+2026-12-13 07:11:44.370 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1.1 Hostname#679b5acc:443 ready transform (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: path:satisfied_change @29.593s, uuid: F87BB421-4A01-4294-A0B0-19D822AA6979
+2026-12-13 07:11:44.370 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1 IPv4#bed9ffbf:443 ready parent-flow (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: path:satisfied_change @29.593s, uuid: F87BB421-4A01-4294-A0B0-19D822AA6979
+2026-12-13 07:11:44.370 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1 IPv4#bed9ffbf:443 ready parent-flow (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: path:satisfied_change @29.593s, uuid: F87BB421-4A01-4294-A0B0-19D822AA6979
+2026-12-13 07:11:44.370 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1 IPv4#bed9ffbf:443 ready parent-flow (satisfied (Path is satisfied), interface: en0, ipv4, dns)] event: flow:changed_viability @29.593s
+2026-12-13 07:11:44.371 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Connection 1: received advisory(1)
+2026-12-13 07:11:44.371 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Connection 1: received viability advisory(N)
+2026-12-13 07:11:44.371 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Connection 1: reachability changed, issuing ECONNABORTED
+2026-12-13 07:11:44.371 E  zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Connection 1: encountered error(1:53)
+2026-12-13 07:11:44.371 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Connection 1: cleaning up
+2026-12-13 07:11:44.371 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1 2777EA4D-F649-4B83-B71C-C1CF448015CC Hostname#679b5acc:443 quic-connection, url hash: dd807c47, definite, attribution: developer] cancel
+2026-12-13 07:11:44.371 Df zonecloak[82501:8cdc0] [com.apple.network:connection] [C1 2777EA4D-F649-4B83-B71C-C1CF448015CC Hostname#679b5acc:443 quic-connection, url hash: dd807c47, definite, attribution: developer] cancelled
+	[C1.1.1.1 7F1A5A3B-8115-494F-BB66-92B0CC323706 198.18.0.1:49542<->IPv4#bed9ffbf:443]
+	Connected Path: satisfied (Path is satisfied), interface: en0, ipv4, dns
+	Privacy Stance: Not Eligible
+	Duration: 29.594s, DNS @0.004s took 0.002s, TCP @0.007s took 0.001s,  took 0.060s
+	bytes in/out: 6853/1845, packets in/out: 4/4, rtt: 0.001s, retransmitted bytes: 0, out-of-order bytes: 0
+	ecn packets sent/acked/marked/lost: 4/4/0/0
+2026-12-13 07:11:44.372 Df zonecloak[82501:8cdc0] [com.apple.network:connection] nw_connection_report_state_with_handler_on_nw_queue [C1] reporting state cancelled
+2026-12-13 07:11:44.372 Df zonecloak[82501:8cdc0] [com.apple.CFNetwork:Default] Connection 1: done
+2026-12-13 07:11:44.412 Df zonecloak[82501:7dcde] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-13 07:11:44.412 Df zonecloak[82501:7dcde] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-13 07:11:44.412 Df zonecloak[82501:8cdc0] [com.apple.CoreAnalytics:client] Cancelling XPC connection. Any further reply handler invocations will not retry messages
+2026-12-13 07:11:44.412 Df zonecloak[82501:8cdc0] [com.apple.xpc:connection] [0xab8c78500] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-13 07:11:44.412 Df zonecloak[82501:7dcde] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-13 07:11:44.412 Df zonecloak[82501:8cdc0] [com.apple.CoreAnalytics:client] XPC connection invalidated (daemon unloaded/disabled)
+2026-12-13 07:11:44.414 Df zonecloak[82501:52f77] [com.apple.CoreAnalytics:client] Entering exit handler.
+2026-12-13 07:11:44.414 Df zonecloak[82501:52f77] [com.apple.CoreAnalytics:client] Queueing exit procedure onto XPC queue. Any further messages sent will be discarded. activeSendTransactions=0
+2026-12-13 07:11:44.414 Df zonecloak[82501:8cdc0] [com.apple.xpc:connection] [0xab8b36080] activating connection: mach=true listener=false peer=false name=com.apple.powerlog.plxpclogger.xpc
+2026-12-13 07:11:44.414 Df zonecloak[82501:52f77] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2026-12-13 07:11:44.414 Df zonecloak[82501:8cdc0] [com.apple.xpc:connection] [0xab8b36080] failed to do a bootstrap look-up: xpc_error=[3: No such process]
+2026-12-13 07:11:44.414 Df zonecloak[82501:8cdc0] [com.apple.xpc:connection] [0xab8b36080] invalidated after a failed init
+2026-12-13 07:11:45.503 A  zonecloak[95397:913a6] (libsystem_info.dylib) Retrieve User by ID
+2026-12-13 07:11:45.529 A  zonecloak[95399:913aa] (libsystem_info.dylib) Retrieve User by ID
+2026-12-13 13:12:11.424 A  zonecloak[96457:91e44] (libsystem_info.dylib) Retrieve User by ID
+2026-12-13 13:12:11.425 Df zonecloak[96457:91e44] [com.apple.xpc:connection] [0x1016dbeb0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-13 13:12:11.425 Df zonecloak[96457:91e54] [com.apple.xpc:connection] [0x1016dedc0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent

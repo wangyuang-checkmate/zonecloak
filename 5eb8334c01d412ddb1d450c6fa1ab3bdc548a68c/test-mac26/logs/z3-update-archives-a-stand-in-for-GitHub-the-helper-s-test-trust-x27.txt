@@ -1,0 +1,1 @@
+the helper's status did not come to say: not s.get('lock', {}).get('frozen') and s.get('exit', {}).get('state') == 'confirmed' (within 300 s; last answer in data/z3-status-update-prepared.json)

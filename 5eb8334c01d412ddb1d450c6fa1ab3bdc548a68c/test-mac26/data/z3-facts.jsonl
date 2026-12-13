@@ -1,0 +1,122 @@
+{"key": "host", "link": "/var/db/timezone/zoneinfo/UTC", "macos": "26.7.3", "sip": "System Integrity Protection status: disabled."}
+{"dns": "192.168.64.1", "key": "network", "physical": "en0"}
+{"automaticZone": "1", "computerName": "sat12-bq159-5f1291d1-70c0-4434-823f-a908c14969aa-821F5B376445", "hostName": "sat12-bq159-5f1291d1-70c0-4434-823f-a908c14969aa-821F5B376445.local", "key": "pristine", "localHostName": "sat12-bq159-5f1291d1-70c0-4434-823f-a908c14969aa-821F5B376445", "locationServices": "0"}
+{"key": "webLanguages", "languages": "en-NZ", "name": "field", "system": "en-NZ,de-AT"}
+{"computerName": "Jane Appleseed's MacBook Pro", "hostName": "", "key": "field", "localHostName": "Jane-Appleseeds-MacBook-Pro", "locationServices": "1", "locationServicesInEffect": "1"}
+{"key": "privSMB", "netBIOSName": "set", "netBIOSShape": "upper-hyphen-notOfName-15", "phase": "beforeInstall", "serverDescription": "set", "settled": "stable"}
+{"computerName": "Mac", "hostName": "Mac", "key": "released", "localHostName": "Mac", "locationServices": "0", "locationServicesInEffect": "0"}
+{"from": "0.4.4", "key": "selfUpdate", "protected": "com.apple.Safari,test.zcz3.Fixture", "to": "0.4.7"}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"before": "There aren't any DNS Servers set on Ethernet. ", "key": "dns", "service": "Ethernet"}
+{"how": "direct", "key": "updateAuthority"}
+{"exit": 0, "key": "updateVerifyCert"}
+{"key": "updateHosts", "seconds": "0"}
+{"key": "status", "met": true, "name": "self-test-trust", "seconds": 1}
+{"bundle": "ZoneCloak-0.4.7-x27.zip.sigstore.json", "key": "updateServed", "name": "ZoneCloak-0.4.7-x27.zip", "version": "0.4.7", "zip": "ZoneCloak-0.4.7-x27.zip"}
+{"case": "self", "check": "Checking for updates", "checkExit": 0, "key": "update"}
+{"case": "self", "key": "update", "status": "Updated to 0.4.7"}
+{"byHand": "76402", "key": "selfHandOpened"}
+{"code": 0, "key": "install", "update": "0.4.4"}
+{"found": "root 755", "key": "file", "path": "/Library/PrivilegedHelperTools/dev.lumen.helper"}
+{"found": "root 644", "key": "file", "path": "/Library/LaunchDaemons/dev.lumen.helper.plist"}
+{"found": "root 700", "key": "file", "path": "/Library/Application Support/dev.lumen.helper"}
+{"found": "root 600", "key": "file", "path": "/Library/Application Support/dev.lumen.helper/pin"}
+{"found": "root 600", "key": "file", "path": "/Library/Application Support/dev.lumen.helper/owner"}
+{"found": "root 755", "key": "file", "path": "/Library/Application Support/dev.lumen.helper.pub"}
+{"found": "root 644", "key": "file", "path": "/Library/Application Support/dev.lumen.helper.pub/helper.pin"}
+{"found": "root 755", "key": "file", "path": "/Applications/ZoneCloak.app"}
+{"key": "agentAfterKill", "seconds": 8}
+{"key": "agentStoppedOnQuit", "seconds": 1}
+{"key": "agentNextLogin", "seconds": 1}
+{"byHand": "79436", "jobPid": "80908", "key": "loginItemAgain", "seconds": 44}
+{"byHand": "81581", "jobPid": "82148", "key": "jobFileMoved", "seconds": 11}
+{"byHand": "82465", "jobPid": "82501", "key": "jobFileRestored", "path": "/Users/runner/Library/LaunchAgents/dev.lumen.agent.plist", "seconds": 1}
+{"key": "status", "met": true, "name": "fixes", "seconds": 0}
+{"computerName": "Mac", "hostName": "Mac", "key": "fixes", "localHostName": "Mac", "locationServices": "0", "locationServicesInEffect": "0"}
+{"key": "status", "met": true, "name": "priv-smb-names", "seconds": 0}
+{"key": "status", "met": true, "name": "priv-smb-off", "seconds": 1}
+{"key": "status", "met": true, "name": "priv-smb-on", "seconds": 0}
+{"generic": true, "key": "privSMB", "namesBack": true, "netBIOSName": "netbiosdForm", "originalsForgotten": true, "phase": "fixes", "recorded": true, "serverDescription": "helperForm", "written": true}
+{"key": "lanHideWiFi", "offValue": "absent", "on": true}
+{"from": "0.4.4", "key": "lanUpdate", "offered": false}
+{"key": "lanTimeServer", "ok": false, "runnerFileKept": "true"}
+{"key": "status", "met": true, "name": "lan-router-on", "seconds": 1}
+{"key": "lanRouterBlock", "phase": "on", "seen": "0 0 0"}
+{"key": "status", "met": true, "name": "lan-router-off", "seconds": 2}
+{"key": "lanRouterBlock", "phase": "off", "references": 0, "routerAnswers": "False", "seen": "3 3 3"}
+{"key": "status", "met": true, "name": "lan-router-again", "seconds": 2}
+{"key": "lanRouterBlock", "phase": "again", "references": 1, "seen": "0 0 0"}
+{"key": "status", "met": false, "name": "lan-lease-on", "seconds": 90}
+{"dnsWritten": false, "key": "lanLeasePin", "phase": "on"}
+{"key": "status", "met": false, "name": "lan-lease-renewed", "seconds": 60}
+{"key": "status", "met": false, "name": "lan-lease-restarted", "seconds": 90}
+{"key": "lanLeasePin", "ok": false, "phase": "off"}
+{"key": "status", "met": true, "name": "priv-webrtc-on", "seconds": 0}
+{"found": "root 600", "key": "file", "path": "/Library/Application Support/dev.lumen.helper/undo-0.4.6.txt"}
+{"key": "status", "met": true, "name": "priv-webrtc-off", "seconds": 0}
+{"key": "status", "met": true, "name": "priv-webrtc-again", "seconds": 0}
+{"again": true, "backWhenOff": true, "chrome": true, "firefox": true, "key": "privWebRTC", "set": true}
+{"key": "privChromeCountry", "keysGone": true, "otherKeysKept": true, "recorded": true}
+{"key": "status", "met": true, "name": "priv-takeback-back", "seconds": 1}
+{"key": "status", "met": true, "name": "priv-takeback-again", "seconds": 1}
+{"anchorEmpty": true, "anchorLoaded": true, "answeredAgain": true, "appliedAgain": true, "bootstrapped": true, "chromeAfterBootstrap": "true", "chromeLeft": "true", "key": "privTakeBack", "policy": "true", "smbAfterBootstrap": "generic", "smbLeft": true, "smbOnRecordAgain": "true", "smbOnRecordAtStop": "true", "smbOriginalsAsWritten": true}
+{"key": "status", "met": false, "name": "priv-wifi-on", "seconds": 60}
+{"key": "status", "met": true, "name": "priv-wifi-off", "seconds": 0}
+{"key": "privWiFi", "recorded": false, "waits": "protectionOff", "wiredNetwork": "True"}
+{"control": 1, "key": "noProbeOutside", "probes": 0}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"before": "There aren't any DNS Servers set on Ethernet. ", "key": "dns", "service": "Ethernet"}
+{"key": "status", "met": false, "name": "follow", "seconds": 300}
+{"key": "webLanguages", "languages": "en-US", "name": "followed", "system": "en-US,de-US"}
+{"key": "languages", "languages": "en-US,de-US", "locale": "en_US", "web": "en-US"}
+{"key": "status", "met": true, "name": "region-on", "seconds": 3}
+{"key": "status", "met": true, "name": "region-off", "seconds": 0}
+{"applied": false, "back": true, "bundled": true, "changed": false, "kext": "needsApproval", "key": "regionFix"}
+{"key": "status", "met": false, "name": "priv-guard-on", "seconds": 60}
+{"key": "status", "met": true, "name": "priv-guard-off", "seconds": 0}
+{"key": "status", "met": false, "name": "priv-guard-follow", "seconds": 300}
+{"key": "privTunnelGuard", "ok": false, "phase": "off"}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"key": "node", "name": "Z3 Node B"}
+{"key": "dns", "now": "127.0.0.2 (real answers)", "service": "Ethernet"}
+{"key": "status", "met": false, "name": "real-dns", "seconds": 90}
+{"heldAfter": 91, "key": "realDNS"}
+{"key": "dns", "now": "127.0.0.1 (the client core, fake-IP)", "service": "Ethernet"}
+{"key": "status", "met": false, "name": "loopback-dns", "seconds": 180}
+{"key": "dnsFollow", "wantedBefore": "browserWebRTCPolicy cityKeysRemoved genericComputerName ipconfigVerboseOff ipv6OffOnPhysical locationServicesOff neutralTimeServer routerAddressQueriesBlocked"}
+{"key": "status", "met": false, "name": "dns-follow-on", "seconds": 60}
+{"key": "status", "met": true, "name": "dns-follow-thawed", "seconds": 1}
+{"key": "dnsFollow", "on": "127.0.0.1"}
+{"key": "dnsFollow", "restoredAfter": 0}
+{"key": "status", "met": true, "name": "dns-follow-dropped", "seconds": 0}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"key": "status", "met": false, "name": "dns-follow-user-on", "seconds": 60}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"key": "status", "met": false, "name": "dns-follow-user-on-again", "seconds": 60}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"key": "status", "met": true, "name": "dns-follow-user-off", "seconds": 0}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"key": "status", "met": false, "name": "dns-follow-tunnel-servers", "seconds": 60}
+{"key": "dnsFollow", "withServersIntoTheTunnel": "tunnelServers"}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"key": "status", "met": false, "name": "dns-follow-before-stop", "seconds": 60}
+{"key": "status", "met": false, "name": "dns-follow-after-stop", "seconds": 60}
+{"key": "status", "met": false, "name": "dns-follow-after-kill", "seconds": 60}
+{"key": "status", "met": true, "name": "dns-follow-off", "seconds": 1}
+{"key": "node", "name": "Z3 Node A"}
+{"interface": "utun4", "key": "tunnel"}
+{"key": "status", "met": false, "name": "dns-follow-done", "seconds": 240}
+{"key": "updateCerts", "reused": "the self-update's authority"}
+{"key": "updateHosts", "seconds": "0"}
+{"key": "status", "met": true, "name": "update-test-trust", "seconds": 1}
+{"key": "status", "met": false, "name": "update-prepared", "seconds": 300}
