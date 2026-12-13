@@ -1284,6 +1284,12 @@ z3_agent() {
   status_says "$data/z3-status-next-login.json" "s.get('enabled') is False" \
     || { echo "protection was not left off after the next-login start"; bad=1; }
   no_agent_advice installed || bad=1
+  # The remaining Z3 scenarios assume the installed fixture is protected. The quit behavior has
+  # now been asserted in both states; restore the test baseline explicitly before continuing.
+  sudo -n "$helper" admin set-enabled on || { echo "could not restore protection for later Z3 checks"; bad=1; }
+  helper_status "$data/z3-status-restored-for-tests.json" || { echo "the helper did not answer after restoring protection"; bad=1; }
+  status_says "$data/z3-status-restored-for-tests.json" "s.get('enabled') is True" \
+    || { echo "protection was not restored for later Z3 checks"; bad=1; }
   [ "$bad" -eq 0 ]
 }
 
