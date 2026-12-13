@@ -1,0 +1,1 @@
+ci/run.sh: line 482: /Applications/ZoneCloak.app/Contents/MacOS/zonecloak: No such file or directory

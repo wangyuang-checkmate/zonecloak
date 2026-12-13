@@ -1,0 +1,1 @@
+sudo: /Library/PrivilegedHelperTools/dev.lumen.helper: command not found

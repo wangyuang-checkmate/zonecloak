@@ -1,0 +1,6 @@
+==> 没有找到 ZoneCloak.app，按固定清单清理 / ZoneCloak.app was not found; cleaning up by the fixed list
+  Chrome、Edge：清单里的策略键都没有设置 / Chrome, Edge: none of the policy keys on the list is set
+  没有状态目录 / there is no state directory: /Users/runner/Library/Application Support/ZoneCloak
+  如果你为 ZoneCloak 改过系统时区，请到「系统设置 > 通用 > 日期与时间」检查。
+  If you changed the system time zone for ZoneCloak, check System Settings > General > Date & Time.
+ZoneCloak 已卸载 / ZoneCloak has been uninstalled.

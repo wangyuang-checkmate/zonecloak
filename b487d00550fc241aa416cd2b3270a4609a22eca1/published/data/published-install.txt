@@ -1,0 +1,9 @@
+==> 安装 ZoneCloak 0.4.7 / Installing ZoneCloak 0.4.7
+==> 下载 / Downloading ZoneCloak-0.4.7-x27.zip
+==> 核对 SHA-256 / Checking the SHA-256
+==> 验证 GitHub Actions 构建来源 / Verifying GitHub Actions build provenance
+错误：构建来源验证失败，没有安装任何东西
+Error: Build provenance verification failed; nothing was installed
+    gh: To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable. Example:
+      env:
+        GH_TOKEN: ${{ github.token }}
