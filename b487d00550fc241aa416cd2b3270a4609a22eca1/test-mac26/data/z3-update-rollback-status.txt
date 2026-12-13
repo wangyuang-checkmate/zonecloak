@@ -1,0 +1,16 @@
+1049	Installing 9.0.1… Protected apps pause briefly.
+1051	Installing 9.0.1… Protected apps pause briefly.
+1054	Installing 9.0.1… Protected apps pause briefly.
+1056	Installing 9.0.1… Protected apps pause briefly.
+1058	Installing 9.0.1… Protected apps pause briefly.
+1061	Installing 9.0.1… Protected apps pause briefly.
+1063	Installing 9.0.1… Protected apps pause briefly.
+1065	Installing 9.0.1… Protected apps pause briefly.
+1068	Installing 9.0.1… Protected apps pause briefly.
+1070	Installing 9.0.1… Protected apps pause briefly.
+1072	Installing 9.0.1… Protected apps pause briefly.
+1075	Installing 9.0.1… Protected apps pause briefly.
+1077	Installing 9.0.1… Protected apps pause briefly.
+1079	Installing 9.0.1… Protected apps pause briefly.
+1082	Installing 9.0.1… Protected apps pause briefly.
+1084	Couldn't install 9.0.1. Your current version is still running. Open ZoneCloak for details.

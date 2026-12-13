@@ -1,0 +1,31 @@
+2026-12-13T14:05:01Z started for a command, version 0.4.7, process 1838, waited 0.0 s for the state directory
+2026-12-13T14:05:01Z the system helper is not installed: nothing of 0.2 is moved and no fix is made until it is
+2026-12-13T14:05:01Z the exit check: unconfirmed
+2026-12-13T14:05:02Z window at start: no (started to answer a command)
+2026-12-13T14:05:12Z process 2196, started, leaves after 0.1 s: the agent is already running as process 1838; asked process 1838 for its window
+2026-12-13T14:05:14Z quitting
+2026-12-13T14:05:15Z started, version 0.4.7, process 2253, waited 0.0 s for the state directory
+2026-12-13T14:05:15Z the system helper is not installed: nothing of 0.2 is moved and no fix is made until it is
+2026-12-13T14:05:15Z the exit check: unconfirmed
+2026-12-13T14:05:15Z window at start: yes (opened by a person)
+2026-12-13T14:05:16Z quitting
+2026-12-13T14:05:16Z started for a command, version 0.4.7, process 2296, waited 0.0 s for the state directory
+2026-12-13T14:05:16Z the system helper is not installed: nothing of 0.2 is moved and no fix is made until it is
+2026-12-13T14:05:16Z the exit check: unconfirmed
+2026-12-13T14:05:16Z window at start: no (started to answer a command)
+2026-12-13T14:05:16Z quitting
+2026-12-13T14:05:16Z started for a command, version 0.4.7, process 2318, waited 0.0 s for the state directory
+2026-12-13T14:05:16Z the system helper is not installed: nothing of 0.2 is moved and no fix is made until it is
+2026-12-13T14:05:16Z the exit check: unconfirmed
+2026-12-13T14:05:17Z window at start: no (started to answer a command)
+2026-12-13T14:07:02Z quitting
+2026-12-13T14:07:03Z started for a command, version 0.4.7, process 4634, waited 0.0 s for the state directory
+2026-12-13T14:07:03Z the system helper is not installed: nothing of 0.2 is moved and no fix is made until it is
+2026-12-13T14:07:03Z the exit check: unconfirmed
+2026-12-13T14:07:03Z window at start: no (started to answer a command)
+2026-12-13T14:07:13Z quitting
+2026-12-13T14:07:13Z started for a command, version 0.4.7, process 4977, waited 0.0 s for the state directory
+2026-12-13T14:07:13Z the system helper is not installed: nothing of 0.2 is moved and no fix is made until it is
+2026-12-13T14:07:13Z the exit check: unconfirmed
+2026-12-13T14:07:14Z window at start: no (started to answer a command)
+2026-12-13T14:07:15Z quitting

@@ -1,0 +1,12 @@
+2026-12-13T14:16:01Z launchd's job for the agent, as looked at: launchd does not have the job; its file: passwdHome: the agent's job
+2026-12-13T14:16:01Z launchd's job for the agent: handingOver
+2026-12-13T14:17:12Z launchd's job for the agent, as looked at: launchd does not have the job; its file: passwdHome: the agent's job
+2026-12-13T14:17:12Z launchd's job for the agent: switchedOff
+2026-12-13T14:17:17Z launchd's job for the agent: handingOver
+2026-12-13T14:18:25Z launchd's job for the agent, as looked at: launchd does not have the job; its file: passwdHome: errno 2
+2026-12-13T14:18:25Z launchd's job for the agent: noJobFile
+2026-12-13T14:18:30Z launchd's job for the agent, as looked at: launchd has the job; its file: launchd: the agent's job; passwdHome: errno 2
+2026-12-13T14:18:50Z launchd's job for the agent, as looked at: launchd does not have the job; its file: passwdHome: errno 2
+2026-12-13T14:18:50Z launchd's job for the agent: noJobFile
+2026-12-13T14:18:52Z restoring launchd's job for the agent: written, loaded
+2026-12-13T14:18:52Z launchd's job for the agent, as looked at: launchd has the job; its file: launchd: the agent's job

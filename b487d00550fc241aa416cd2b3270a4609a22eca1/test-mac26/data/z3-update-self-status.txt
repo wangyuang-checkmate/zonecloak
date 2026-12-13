@@ -1,0 +1,3 @@
+49	Installing 0.4.7… Protected apps pause briefly.
+52	Installing 0.4.7… Protected apps pause briefly.
+54	Updated to 0.4.7
