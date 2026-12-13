@@ -131,8 +131,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         case .showAbout:
             onShowAbout?()
         case .quit:
-            // The question says what quitting does in the state the menu shows: an installed agent
-            // is started again by the system, a copy that is not installed stays closed.
+            // The question says what quitting does in the state the menu shows; the callback then
+            // turns protection off and unloads the current login's LaunchAgent.
             if confirmQuit() { onQuit?() }
         case .toggleEnabled, .relaunch, .cancelRelaunch, .launch, .relaunchAll, .openZone, .openScope,
              .openHardening, .openDoctor, .toggleStartAtLogin, .restoreAll:

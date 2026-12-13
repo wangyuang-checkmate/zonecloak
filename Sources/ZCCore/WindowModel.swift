@@ -1306,8 +1306,8 @@ struct Page {
 
     // MARK: Questions
 
-    /// What is said before the agent quits. Installed, the system starts it again within
-    /// seconds and only the switch stops the protection. A copy that is not installed has no
+    /// What is said before the agent quits. An installed copy turns protection off and unloads
+    /// its LaunchAgent for this login. A copy that is not installed has no
     /// launchd job to start it again and freezes nothing: it is told as it is.
     var quitQuestionText: String { t(notInstalled ? .confirmQuitNotInstalled : .confirmQuitText3) }
 
@@ -1335,9 +1335,9 @@ struct Page {
             let label = input.zones.canonicalize(zone).map { ZoneCatalog.label(for: $0, language: language) } ?? zone
             return ask(t(.confirmManualTitle, ["zone": label]), t(.confirmManualText), t(.btnSetByHand))
         case .quit:
-            // Quitting loses nothing (the system opens ZoneCloak again): a plain default, not a
-            // destructive one. Only turning protection off is (r6-6 §1.10).
-            return ask(t(.wConfirmQuitTitle), quitQuestionText, t(.menuQuit))
+            // Quitting turns protection off and unloads the agent for this login, so it has the
+            // same clear destructive treatment as the protection switch.
+            return ask(t(.wConfirmQuitTitle), quitQuestionText, t(.menuQuit), destructive: !notInstalled)
         case .checkForUpdates:
             return ask(t(.updConfirmCheckTitle), t(updateOffVPNText), t(.updConfirmContinue))
         case .installUpdate:

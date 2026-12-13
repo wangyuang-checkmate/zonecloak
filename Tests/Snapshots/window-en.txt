@@ -1924,7 +1924,7 @@ Version: 0.3.0
 [About ZoneCloak] [View Releases]
 
 [Uninstall ZoneCloak…] [Quit ZoneCloak…]
-  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
+  (Quitting turns protection off and stops the background agent for this login; it starts again at the next login. Privacy fix choices stay saved; fixes that require protection are inactive while it's off. Uninstall ZoneCloak to restore the remaining system settings.)
 
 ## Uninstall ZoneCloak (sheet)
 Restores the settings ZoneCloak changed and removes ZoneCloak Helper. Run this command in Terminal. It asks for your password once.
@@ -2009,7 +2009,7 @@ Version: 0.3.0
 [About ZoneCloak] [View Releases]
 
 [Uninstall ZoneCloak…] [Quit ZoneCloak…]
-  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
+  (Quitting turns protection off and stops the background agent for this login; it starts again at the next login. Privacy fix choices stay saved; fixes that require protection are inactive while it's off. Uninstall ZoneCloak to restore the remaining system settings.)
 
 ## Uninstall ZoneCloak (sheet)
 Restores the settings ZoneCloak changed and removes ZoneCloak Helper. Run this command in Terminal. It asks for your password once.
@@ -2044,7 +2044,7 @@ Version: 0.3.0
 [About ZoneCloak] [View Releases]
 
 [Uninstall ZoneCloak…] [Quit ZoneCloak…]
-  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
+  (Quitting turns protection off and stops the background agent for this login; it starts again at the next login. Privacy fix choices stay saved; fixes that require protection are inactive while it's off. Uninstall ZoneCloak to restore the remaining system settings.)
 
 ## Uninstall ZoneCloak (sheet)
 Restores the settings ZoneCloak changed and removes ZoneCloak Helper. Run this command in Terminal. It asks for your password once.
@@ -2079,7 +2079,7 @@ Version: 0.4.1
 [About ZoneCloak] [View Releases]
 
 [Uninstall ZoneCloak…] [Quit ZoneCloak…]
-  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
+  (Quitting turns protection off and stops the background agent for this login; it starts again at the next login. Privacy fix choices stay saved; fixes that require protection are inactive while it's off. Uninstall ZoneCloak to restore the remaining system settings.)
 
 ## Uninstall ZoneCloak (sheet)
 Restores the settings ZoneCloak changed and removes ZoneCloak Helper. Run this command in Terminal. It asks for your password once.
@@ -2215,7 +2215,7 @@ Version: 0.3.0
 [About ZoneCloak] [View Releases]
 
 [Uninstall ZoneCloak…] [Quit ZoneCloak…]
-  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
+  (Quitting turns protection off and stops the background agent for this login; it starts again at the next login. Privacy fix choices stay saved; fixes that require protection are inactive while it's off. Uninstall ZoneCloak to restore the remaining system settings.)
 
 ## Uninstall ZoneCloak (sheet)
 Restores the settings ZoneCloak changed and removes ZoneCloak Helper. Run this command in Terminal. It asks for your password once.
@@ -2255,7 +2255,7 @@ Version: 0.3.0
 [About ZoneCloak] [View Releases]
 
 [Uninstall ZoneCloak…] [Quit ZoneCloak…]
-  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
+  (Quitting turns protection off and stops the background agent for this login; it starts again at the next login. Privacy fix choices stay saved; fixes that require protection are inactive while it's off. Uninstall ZoneCloak to restore the remaining system settings.)
 
 ## Uninstall ZoneCloak (sheet)
 Restores the settings ZoneCloak changed and removes ZoneCloak Helper. Run this command in Terminal. It asks for your password once.
@@ -2390,7 +2390,7 @@ Version: 0.3.0
 [About ZoneCloak] [View Releases]
 
 [Uninstall ZoneCloak…] [Quit ZoneCloak…]
-  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
+  (Quitting turns protection off and stops the background agent for this login; it starts again at the next login. Privacy fix choices stay saved; fixes that require protection are inactive while it's off. Uninstall ZoneCloak to restore the remaining system settings.)
 
 ## Uninstall ZoneCloak (sheet)
 Restores the settings ZoneCloak changed and removes ZoneCloak Helper. Run this command in Terminal. It asks for your password once.
@@ -3103,7 +3103,7 @@ Version: 0.3.0
 [About ZoneCloak] [View Releases]
 
 [Uninstall ZoneCloak…] [Quit ZoneCloak…]
-  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
+  (Quitting turns protection off and stops the background agent for this login; it starts again at the next login. Privacy fix choices stay saved; fixes that require protection are inactive while it's off. Uninstall ZoneCloak to restore the remaining system settings.)
 
 ## Uninstall ZoneCloak (sheet)
 Restores the settings ZoneCloak changed and removes ZoneCloak Helper. Run this command in Terminal. It asks for your password once.
@@ -3249,7 +3249,7 @@ Version: 0.3.0
 [About ZoneCloak] [View Releases]
 
 [Uninstall ZoneCloak…] [Quit ZoneCloak…]
-  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
+  (Quitting turns protection off and stops the background agent for this login; it starts again at the next login. Privacy fix choices stay saved; fixes that require protection are inactive while it's off. Uninstall ZoneCloak to restore the remaining system settings.)
 
 ## Uninstall ZoneCloak (sheet)
 Restores the settings ZoneCloak changed and removes ZoneCloak Helper. Run this command in Terminal. It asks for your password once.
@@ -3432,7 +3432,7 @@ Version: 0.3.0
 [About ZoneCloak] [View Releases]
 
 [Uninstall ZoneCloak…] [Quit ZoneCloak…]
-  (ZoneCloak reopens automatically. To stop protection, turn it off above.)
+  (Quitting turns protection off and stops the background agent for this login; it starts again at the next login. Privacy fix choices stay saved; fixes that require protection are inactive while it's off. Uninstall ZoneCloak to restore the remaining system settings.)
 
 ## Uninstall ZoneCloak (sheet)
 Restores the settings ZoneCloak changed and removes ZoneCloak Helper. Run this command in Terminal. It asks for your password once.

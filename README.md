@@ -2,7 +2,7 @@
 
 ZoneCloak 让整台 Mac 的系统时区跟随 VPN 出口。新打开的 App，以及绝大多数正在运行的 App（连已经打开的网页在内），当场就看到 VPN 出口所在的时区；少数只在启动时读一次时区的 App 要重新打开一次，窗口会把受保护的 App 里的这些列出来。VPN 断开、VPN 出口还没有确认，或者 VPN 出口换了地区时，它先把你指定的 App 暂停（停住它们的进程：不退出、不丢数据，它们自己的进程也不再发出任何请求），确认之后再恢复运行。围绕 VPN 出口，它还逐项检查、加固这台 Mac 让其他 App 看到的东西：定位服务、系统存储的城市、电脑名称、绕开隧道的 IPv6 和 DNS 等；做不到的如实列出。
 
-> **当前版本：0.4.6（预发布）。** 0.4.0 起 ZoneCloak 自己更新（见“自动更新”）：装着 0.4.0 到 0.4.5 的话，0.4.6 会自己装上，不用做任何事。0.4.6 先在 CI 上探路，再做隐私加固（见“0.4.6 的隐私加固”）：隧道外断网、浏览器的 WebRTC 不绕过 VPN（这两项在 CI 上实测有效），以及保护开启时关闭无线局域网（CI 的 Mac 没有无线局域网，效果只能在你的 Mac 上确认），三项都是可选的、默认关，从旧版本更新上来的 Mac 也不会自动打开；电脑名称一项现在也管 Windows 网络名（NetBIOS）和文件共享的描述；“泄漏检测”多了几行（路由器通告的 DNS、像地名或人名的名字、打印机、自己添加的根证书、Bonjour、浏览器记着的国家）。证实不了的（系统的强制门户探测）没有做，写在“藏不住的东西”里。从 0.3.x 或更早的版本更新，仍要粘贴一次下面的安装命令。
+> **当前版本：0.4.7（预发布）。** 0.4.7 修复了手动退出时后台代理自动重启、内核扩展提示不准确的问题，并让安装器先验证下载压缩包的 GitHub 构建来源。0.4.0 起 ZoneCloak 自己更新（见“自动更新”）：装着 0.4.0 到 0.4.6 的话，0.4.7 会自己装上，不用做任何事。0.4.6 的可选隐私加固和已知限制见下文“0.4.6 的隐私加固”；从 0.3.x 或更早的版本更新，仍要粘贴一次下面的安装命令。
 >
 > 0.3 换了做法。0.2 版在启动时把时区交给单个 App：只有经 ZoneCloak 启动的 App 带着目标时区，App 自己也能看出时区被改过。0.3 起由 ZoneCloak 助手（以 root 运行）直接设定系统时区：无论 App 怎么打开，读到的都是同一个系统时区，进程里没有任何时区变量。改系统时区需要管理员权限，所以安装时会用 `sudo` 询问一次密码。
 >
@@ -11,6 +11,7 @@ ZoneCloak 让整台 Mac 的系统时区跟随 VPN 出口。新打开的 App，�
 ## 需要什么
 
 - Apple 芯片的 Mac，macOS 15 或更新。
+- 手动安装或更新时需要 GitHub CLI（`gh`），用于验证安装包是否由本仓库的正式发布流程构建。推荐用 Homebrew 安装：`brew install gh`。安装器找不到 `gh` 或来源验证失败时，会在改动系统前停止。
 - 一个管理员账户。一台 Mac 上只有安装它的那个账户能用，也只暂停这个账户的 App。安装和卸载要管理员密码；在窗口里，只有削弱或改写保护的操作才需要管理员密码（移除 App、关闭保护、手动设定时区、恢复跟随 VPN 出口、启用一项新的隐私加固、暂时放行隧道外断网、重置 Chrome 记着的国家），添加 App、打开保护、重试隐私加固和安装更新都不需要。
 - **Mullvad**（官方 App，连接着）：直接可用，不需要改任何设置。建议在 Mullvad 里打开 Lockdown 模式（它的断网保护）。被你放进 Mullvad 分流排除名单的受保护的 App 会绕开 VPN，窗口会指出来。
 - 或者一个开着 **TUN** 的 VPN 客户端：Clash Verge Rev、ClashX Meta、Clash Party、FlClash、Clash Nyanpasu、Hiddify、Surge、Stash 这类。需要保护时请用**全局模式**：规则模式下哪些连接直连，ZoneCloak 看不到，所以客户端不是全局模式时，受保护的 App 会被暂停。只开了系统代理、没有 TUN 时也一样。系统 DNS 也要走进隧道：用客户端“设置系统 DNS”一类的选项，或手动填写；网络自动分配的 DNS 会被系统绑定在无线局域网或以太网上，那样受保护的 App 会一直暂停，窗口会说明（“让 DNS 经过 VPN”）。
@@ -21,12 +22,12 @@ ZoneCloak 让整台 Mac 的系统时区跟随 VPN 出口。新打开的 App，�
 打开“终端”，粘贴这一行（不要加 `sudo`：安装器以你自己的身份运行，需要时自己调用 `sudo`）：
 
 ```bash
-curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.6/install.sh | bash
+curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.7/install.sh | bash
 ```
 
 安装器会做这些事（想先看再跑，就把脚本下载下来读一遍；用 `bash install.sh --dry-run` 运行，它只列出要做的事，不做任何改动）：
 
-1. 下载与自己同版本的压缩包，校验脚本里写死的 SHA-256。
+1. 下载与自己同版本的压缩包，校验脚本里写死的 SHA-256，再用 `gh` 验证它确实来自本仓库 `main` 分支的 GitHub Actions 发布工作流；任一检查失败都不会安装。
 2. 经 `sudo`（询问一次密码），在只有 root 能写的目录里再校验一遍（SHA-256、代码签名、加固运行时、没有例外授权），然后：
    - 安装 ZoneCloak 助手 `/Library/PrivilegedHelperTools/dev.lumen.helper`，由 `/Library/LaunchDaemons/dev.lumen.helper.plist` 开机即运行；它的数据在 `/Library/Application Support/dev.lumen.helper`，只有 root 能读写；
    - 登记授权规则 `dev.lumen.helper.manage`：更改保护时需要管理员密码，每次都问，不缓存；
@@ -50,10 +51,10 @@ curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0
 卸载（“设置”页的“卸载 ZoneCloak…”也显示这条命令）：
 
 ```bash
-curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.6/uninstall.sh | bash
+curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.7/uninstall.sh | bash
 ```
 
-卸载器先请助手把它改过的东西逐一改回原样（各项隐私加固，然后系统时区；受保护的 App 在这期间暂停着，之后恢复运行），再删除助手、它的数据、授权规则、App、后台项目和状态目录。有哪一项没能改回，卸载器就什么都不删，并说明是哪一项；这时能改回的（通常包括系统时区）都已改回，保护也已关闭。查看之后可以重新运行，或加 `--force` 照样删除（那一项保持现状），经管道运行时写成 `curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.6/uninstall.sh | bash -s -- --force`。加 `--dry-run` 只列出要做的事。
+卸载器先请助手把它改过的东西逐一改回原样（各项隐私加固，然后系统时区；受保护的 App 在这期间暂停着，之后恢复运行），再删除助手、它的数据、授权规则、App、后台项目和状态目录。有哪一项没能改回，卸载器就什么都不删，并说明是哪一项；这时能改回的（通常包括系统时区）都已改回，保护也已关闭。查看之后可以重新运行，或加 `--force` 照样删除（那一项保持现状），经管道运行时写成 `curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0.4.7/uninstall.sh | bash -s -- --force`。加 `--dry-run` 只列出要做的事。
 
 请直接用上面的命令卸载，不要先把 App 拖进废纸篓：那样助手还在运行，ZoneCloak 却不再向它报告，受保护的 App 会一直暂停着；之后再运行卸载命令，ZoneCloak 在你自己账户里改过的地区格式也没法自动改回，要到“系统设置 > 通用 > 语言与地区”里自己改。
 
@@ -71,7 +72,7 @@ curl -fsSL https://github.com/wangyuang-checkmate/zonecloak/releases/download/v0
 
 通知（可在“设置”里关掉“发送通知”）：受保护的 App 暂停了（附原因和能做的一步）、恢复运行、有 App 需要重新打开、更新的结果。时区换了以后，只在启动时读一次时区的受保护的 App（Electron、Java、Go 一类）在它离开最前面一分钟后自动正常退出并重新打开，不强制结束（可在“设置”里关掉“时区变化后自动重新打开 App”）。因 VPN 出口换地区太频繁而暂停跟随时，一小时后自己恢复跟随（一天内反复发生时等待时间加倍，最长八小时）。
 
-关掉窗口不会停止保护，退出 ZoneCloak 也不会：退出前会先用系统的提示框问一次，ZoneCloak 几秒内会自动重新打开；它回来后要重新测一次 VPN 出口，这期间（十几秒）受保护的 App 暂停着。要停止保护，在菜单栏菜单里选“关闭保护…”，或在“设置”里关掉“VPN 出口未确认时暂停 App”（需要管理员密码）。关闭保护后，系统时区停在最后一个 VPN 出口的时区，各项隐私加固也保持原样（系统存储的城市照样会被删掉）；只有“系统 DNS 跟随 VPN”会立即改回原来的设置。要恢复原样，请卸载。
+关掉窗口不会停止保护。“退出 ZoneCloak”会先请求管理员关闭保护，再停止本次登录中的后台代理，因此不会几秒后自动重开；下次登录仍会启动。保护关闭后，受保护的 App 会继续连接网络。已保存的隐私加固选择会保留，仅在保护开启时生效的项目会停用；卸载 ZoneCloak 可还原其余系统设置。
 
 菜单栏图标和 App 图标是同一幅画：黑色的西装、白衬衫的 V 和一条细黑领带。平常是原图；有待处理的事时右下角多一个小点；受保护的 App 暂停时领带换成两条暂停竖线，旁边写着“已暂停”；正在连接助手、即将恢复运行或保护已关闭时图标变淡。点开的菜单第一行是状态（例如“已受保护”“已暂停”“保护已关闭”）；有要处理的事时，下面列出处理它们的项（最多三项，例如“打开 TUN 模式…”，更多的写“还有 N 项待处理…”）；然后在能用时是“立即检查”和“关闭保护…”（“立即检查”只在能检查时出现；点了之后这一项变成灰色的“正在检查…”，检查完发一条通知说 VPN 出口是否已确认；窗口在最前面时不发通知，结果看“概览”里“VPN 出口”一行）（保护关着时是“打开保护”）；再下面是“打开 ZoneCloak”“设置…”（⌘,）“关于 ZoneCloak”和“退出 ZoneCloak”（⌘Q）。菜单里不写时区。
 
@@ -181,11 +182,12 @@ Mullvad 连接着的状态没有在 CI 上测过（没有账号）。连接着�
 
 ## 信任模型
 
-- 安装命令从本仓库的 Release 下载；压缩包由 GitHub Actions 从对应的提交构建，带构建来源证明。脚本内置的 SHA-256 只能发现下载损坏，不能防篡改；想验证来源，把压缩包下载下来后执行：
+- 安装命令从本仓库的 Release 下载。安装器用 `gh` 验证压缩包的 GitHub Actions 来源、签发工作流和 `main` 分支，再检查 SHA-256、代码签名和权限；GitHub CLI 缺失或验证失败时，不会进入系统修改阶段。SHA-256 本身只发现下载损坏，不能防篡改。手动验证当前发布的压缩包：
 
   ```bash
-  gh attestation verify ZoneCloak-0.4.6-x27.zip --repo wangyuang-checkmate/zonecloak
+  gh attestation verify ZoneCloak-0.4.7-x27.zip --repo wangyuang-checkmate/zonecloak --cert-identity https://github.com/wangyuang-checkmate/zonecloak/.github/workflows/ci.yml@refs/heads/main
   ```
+- 安装器脚本本身仍通过 Release 的 HTTPS 地址获取，脚本未单独做来源证明验证；构建证明验证针对压缩包。
 - App 是 ad-hoc 签名、未公证的。用 `curl` 安装的文件不带隔离属性，所以不会经过 Gatekeeper 的检查；信任来自这个仓库和它的构建记录。
 - ZoneCloak 助手以 root 运行，所以它的门窄：它只接受安装时登记的那一份 App（按代码散列）在你的账户里发来的请求；没有管理员密码时，ZoneCloak 只能提交测得的 VPN 出口，不能指定时区；削弱或改写保护的更改（移除受保护的 App、关闭保护、手动设定时区、恢复跟随）每次都需要管理员密码。例外是注销、重启或关机开始时：ZoneCloak 不用管理员密码就让助手暂时不暂停 App（每次最多 3 分钟），好让 App 正常退出，这期间助手也不接受新的 VPN 出口。
 - 你原来的时区链接只记在助手只有 root 能读的记录里；ZoneCloak 的日志、窗口和命令行输出里都没有它，也没有任何形式的 IP。ZoneCloak 的状态文件 `~/Library/Application Support/ZoneCloak/agent.json`（只有你的账户能读，你账户里不在沙盒中的程序也读得到）记着它改之前的地区格式，卸载时用来改回：其中的地区就是你所在的国家。你自己账户里的“所选城市”删除时不留副本。

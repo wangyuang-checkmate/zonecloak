@@ -1,0 +1,8 @@
+#!/bin/bash
+# The installer asks GitHub CLI to verify the downloaded archive before changing the fake Mac.
+printf 'gh %s\n' "$*" >>"$ZC_FAKE/calls.log"
+if [ -n "${FAKE_GH_ATTESTATION_FAIL:-}" ]; then
+  echo "attestation verification failed" >&2
+  exit 1
+fi
+echo "verified"

@@ -10,16 +10,16 @@ extension Strings {
         // "Mac's region follows the VPN": the row in Privacy Fixes.
         case .fxDeviceRegion: return ("Mac 的地区跟随 VPN", "Mac's region follows the VPN")
         case .fnDeviceRegionOff:
-            return ("开启后，助手用 ZoneCloak 自带的内核扩展，让 App 从这台 Mac 读到的地区与 VPN 出口一致；关闭后恢复原来的地区。需要已关闭系统完整性保护（SIP），批准内核扩展，并重新启动一次。开启需要管理员密码。",
-                    "When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, the extension allowed, and one restart. Turning it on requires an administrator password.")
+            return ("开启后，助手用 ZoneCloak 自带的内核扩展，让 App 从这台 Mac 读到的地区与 VPN 出口一致；关闭后恢复原来的地区。需要已关闭系统完整性保护（SIP）、在启动安全性实用工具中允许管理内核扩展、批准扩展并重新启动一次。仅关闭 SIP 不足以载入扩展。开启需要管理员密码。",
+                    "When on, the helper uses ZoneCloak's kernel extension so that apps read your VPN location's region from your Mac. Turning it off puts the original region back. It needs System Integrity Protection off, kernel extension management allowed in Startup Security Utility, approval in Privacy & Security, and a restart. Turning SIP off alone is not enough. Turning it on requires an administrator password.")
         case .fpDeviceRegion:
             return ("等待内核扩展载入，并等待 VPN 出口确认。", "Waiting for the kernel extension to load and for a confirmed VPN location.")
         case .fdDeviceRegion:
             return ("App 从这台 Mac 读到的地区与 VPN 出口一致。VPN 出口所在国家变化时，助手会随之更改；关闭后恢复原来的地区。",
                     "Apps read your VPN location's region from your Mac. The helper changes it when your VPN location's country changes, and puts the original back when you turn it off.")
         case .fhDeviceRegion:
-            return ("助手无法在这台 Mac 上更改地区。内核扩展多次未能生效，请确认已关闭系统完整性保护，再关闭并重新开启这项加固。",
-                    "The helper can't change the region on this Mac: the kernel extension didn't take effect after several tries. Make sure System Integrity Protection is off, then turn this fix off and on again.")
+            return ("助手无法在这台 Mac 上更改地区。内核扩展多次未能生效。请检查 SIP 状态、启动安全性实用工具中的“降低安全性”和内核扩展管理选项、系统设置中的扩展批准，并确认已重新启动。",
+                    "The helper can't change the region on this Mac: the kernel extension didn't take effect after several tries. Check SIP, Reduced Security and kernel extension management in Startup Security Utility, approval in System Settings, and whether the Mac has restarted.")
         case .fsRegionNeedsYou: return ("需要你操作", "Action Needed")
         case .fkNeedsApproval:
             return ("macOS 正在等待你允许 ZoneCloak 的内核扩展：\n前往“系统设置”>“隐私与安全性”，在有关 ZoneCloak 系统软件的提示旁点按“允许”，然后重新启动 Mac。",
@@ -33,8 +33,8 @@ extension Strings {
         case .fkNotBundled:
             return ("这份 ZoneCloak 构建时没有附带内核扩展，无法更改地区。", "This copy of ZoneCloak was built without the kernel extension, so the region can't be changed.")
         case .fkFailed:
-            return ("内核扩展未能载入。助手每 10 分钟重试一次；请确认已关闭系统完整性保护。",
-                    "The kernel extension didn't load. The helper tries again every 10 minutes. Make sure System Integrity Protection is off.")
+            return ("内核扩展未能载入；助手每 10 分钟重试一次。仅关闭 SIP 不足以载入扩展。请检查启动安全性实用工具是否允许管理内核扩展、是否已在“隐私与安全性”批准扩展，并在批准后重新启动。如果这些条件已满足，此状态仍无法区分其他载入故障。",
+                    "The kernel extension didn't load; the helper retries every 10 minutes. Turning SIP off alone is not enough. Check that Startup Security Utility allows kernel extension management, approve the extension in Privacy & Security, and restart after approval. If these conditions are already met, this status doesn't distinguish other load failures.")
         case .fkInstalling: return ("助手正在安装内核扩展。", "The helper is installing the kernel extension.")
 
         // The leak test's line of the region the Mac reports.

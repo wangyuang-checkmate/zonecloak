@@ -38,8 +38,8 @@ public enum CLIArguments {
                                               or say how updates stand (status when nothing is named)
               restore                         undo what ZoneCloak changed in your own settings
               autostart off                   remove the login item of ZoneCloak 0.2
-              quit                            quit ZoneCloak (its LaunchAgent starts it again; protection
-                                              is switched off in the window)
+              quit                            turn protection off and quit for this login; starts again
+                                              at the next login
               version
 
             ZoneCloak 0.3 sets the system time zone itself, from the VPN exit. The commands of 0.2 that
@@ -60,8 +60,7 @@ public enum CLIArguments {
                                               或者说明更新的情况（不写时为 status）
               restore                         撤销 ZoneCloak 在你自己的设置里做过的改动
               autostart off                   移除 ZoneCloak 0.2 的登录项
-              quit                            退出 ZoneCloak（它的登录代理会再次启动它；
-                                              关闭保护请在窗口里操作）
+              quit                            关闭保护并退出本次登录；下次登录时重新启动
               version
 
             ZoneCloak 0.3 按 VPN 出口直接设定系统时区。0.2 中给单个应用另配时区的命令

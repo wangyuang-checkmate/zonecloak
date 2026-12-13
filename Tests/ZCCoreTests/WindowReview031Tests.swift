@@ -317,7 +317,7 @@ final class WindowReview031Tests: XCTestCase {
             let question = try XCTUnwrap(build(input, .settings, pending: .quit).confirmation)
             XCTAssertEqual(question.title, Strings.text(.wConfirmQuitTitle, language))
             XCTAssertEqual(question.text, Strings.text(.confirmQuitNotInstalled, language))
-            XCTAssertEqual(question.confirm.style, .prominent, "quitting is not destructive: only Turn Off Protection is")
+            XCTAssertEqual(question.confirm.style, .prominent, "this copy is not installed and changes nothing")
             let fromMenu = MenuModel.quitQuestion(input)
             XCTAssertEqual(fromMenu.text, question.text, "the menu asks what the window asks")
             XCTAssertEqual(fromMenu.title, question.title)

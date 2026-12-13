@@ -1229,15 +1229,15 @@ final class WindowPages03Tests: XCTestCase {
         XCTAssertNil(WindowSamples.content("configured", language: .en)?.message)
     }
 
-    func testQuittingAsksAndSaysThatOnlyTheSwitchStopsTheProtection() {
+    func testQuittingWarnsThatItTurnsProtectionOff() {
         let made = build(sample("configured"), .settings, pending: .quit)
         XCTAssertEqual(made.confirmation?.title, t(.wConfirmQuitTitle))
         XCTAssertEqual(made.confirmation?.text, t(.confirmQuitText3))
-        XCTAssertEqual(made.confirmation?.confirm.style, .prominent, "only Turn Off Protection is destructive")
+        XCTAssertEqual(made.confirmation?.confirm.style, .destructive, "quitting turns protection off")
         XCTAssertEqual(made.confirmation?.confirm.title, t(.menuQuit))
-        XCTAssertTrue(t(.confirmQuitText3).contains("reopens automatically"))
-        XCTAssertTrue(t(.confirmQuitText3).contains("turn it off in Settings"))
-        XCTAssertTrue(t(.quitAbout).contains("To stop protection, turn it off above"))
+        XCTAssertTrue(t(.confirmQuitText3).contains("asks an administrator to turn it off"))
+        XCTAssertTrue(t(.confirmQuitText3).contains("won't reopen in a few seconds"))
+        XCTAssertTrue(t(.quitAbout).contains("turns protection off"))
         XCTAssertEqual(build(sample("configured"), .settings).control("settings.quit")?.title, "Quit ZoneCloak…")
     }
 }

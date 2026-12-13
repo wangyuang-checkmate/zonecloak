@@ -7,8 +7,8 @@ import ZCCore
 @MainActor
 enum MainMenu {
     /// - Parameters:
-    ///   - quit: what "Quit ZoneCloak" does. Not the application's own terminate: the tool
-    ///     finishes what is under way and takes its changes back before it goes.
+    ///   - quit: what "Quit ZoneCloak" does. Not the application's own terminate: protection is
+    ///     switched off and the current login's LaunchAgent is unloaded before it goes.
     ///   - about: what "About ZoneCloak" does (0.4.2): the first item, with a separator under it.
     ///   - updates: what "Check for Updates…" does (0.4.3, under About): the check the About
     ///     window used to have a button for, whose control keeps the id `about.updates`.

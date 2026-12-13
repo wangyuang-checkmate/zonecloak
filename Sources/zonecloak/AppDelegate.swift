@@ -166,7 +166,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         statusMenu = StatusMenu(state: { bridge.state() })
         statusMenu.onOpenWindow = { [weak self] in self?.showWindow(WindowRequest(), completion: { _ in }) }
-        statusMenu.onQuit = { [weak self] in self?.agent.beginQuit(handover: false) {} }
+        statusMenu.onQuit = { [weak self] in
+            self?.agent.quitForThisSession { [weak self] code, text in
+                if code != CLIExit.ok { self?.statusMenu.show(text: text) }
+            }
+        }
         statusMenu.onShowAbout = { [weak self] in self?.showAbout(WindowRequest(about: true), completion: { _ in }) }
         // 0.4.3: an Issue opens the window at the Overview, where it is listed; Settings… at
         // Settings. "Check Now" and "Turn On Protection" are the window's own controls, clicked
@@ -590,9 +594,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             _ = gate.decide(quitFinished: true)
             return .terminateNow
         }
-        agent.beginQuit(handover: false) {}
-        _ = gate.decide(quitFinished: true)
-        return .terminateNow
+        agent.quitForThisSession { [weak self] code, _ in
+            guard code != CLIExit.ok, let self = self else { return }
+            if self.gate.refuse() == .refuse {
+                NSApplication.shared.reply(toApplicationShouldTerminate: false)
+            }
+        }
+        switch gate.decide(quitFinished: false) {
+        case .now: return .terminateNow
+        case .later: return .terminateLater
+        case .cancel: return .terminateCancel
+        }
     }
 
     /// Every answer is written: the process may go.
@@ -600,6 +612,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch gate.finished() {
         case .nothing: break
         case .reply: NSApplication.shared.reply(toApplicationShouldTerminate: true)
+        case .refuse: NSApplication.shared.reply(toApplicationShouldTerminate: false)
         case .terminate: terminateOnceSheetsAreGone()
         }
     }

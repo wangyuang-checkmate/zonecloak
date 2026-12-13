@@ -335,7 +335,8 @@ extension MenuModel {
     /// The status menu (0.4.3): how the protection stands, as a header that is not a button; the
     /// first Issues, each opening the window at it, and how many more there are; Check Now and the
     /// switch; the window, Settings and About; and quitting, which asks first (`quitQuestion`):
-    /// the system starts the agent again, and only the switch stops the protection. No zone is
+    /// it turns protection off and unloads the LaunchAgent for this login. The LaunchAgent starts
+    /// again at the next login. No zone is
     /// named here (0.4.2 keeps that).
     public static func build(_ input: WindowInput03) -> [MenuItem] {
         let language = input.language

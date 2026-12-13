@@ -62,6 +62,8 @@ public protocol AgentHost: AgentRestoreHost {
     /// Has launchd load the job from this file (`launchctl bootstrap gui/<uid> <path>`, 0.4.2).
     /// `false` when launchd refused.
     func bootstrapAgentJob(path: String) -> Bool
+    /// Removes this session's loaded LaunchAgent without deleting its file.
+    func bootoutAgentJob() -> Bool
     /// Whether the agent's window is on the screen.
     func windowIsOpen() -> Bool
     /// Ends this process, which has left the agent to launchd's job and holds the state directory
@@ -116,6 +118,11 @@ public protocol AgentHost: AgentRestoreHost {
     func showMenu(holdSeconds: Double)
     /// Ends the process. Called once every answer is written.
     func terminate()
+}
+
+public extension AgentHost {
+    /// Non-macOS hosts have no LaunchAgent to unload.
+    func bootoutAgentJob() -> Bool { true }
 }
 
 /// Whether the system helper is installed, as one look at its pin file tells.
@@ -1146,8 +1153,12 @@ public final class AgentService {
             host.showMenu(holdSeconds: hold)
             answer(CLIExit.ok, "")
         case .quit(let handover):
-            beginQuit(handover: handover) { [weak self] in
-                answer(CLIExit.ok, self.map { Strings.text(.cliQuitting, $0.language) } ?? "")
+            if handover {
+                beginQuit(handover: true) { [weak self] in
+                    answer(CLIExit.ok, self.map { Strings.text(.cliQuitting, $0.language) } ?? "")
+                }
+            } else {
+                quitForThisSession(answer: answer)
             }
         case .setZone, .setRule, .removeRule, .open, .relaunch, .relaunchAll, .cancel, .resume:
             answer(CLIExit.refused, say(.retired))
@@ -1160,6 +1171,37 @@ public final class AgentService {
     private func showWindow(_ request: WindowRequest, reply: @escaping (Int32, String) -> Void) {
         let waiter = wait(seconds: AgentService.windowLimit, onTimeout: { (CLIExit.timeout, "the window did not answer") }, reply: reply)
         host.showWindow(request) { [weak self] facts in self?.resolve(waiter, (CLIExit.ok, facts)) }
+    }
+
+    /// A normal quit must not leave the helper protecting apps without its heartbeat, and a
+    /// LaunchAgent with KeepAlive would otherwise start this process again immediately. Turn the
+    /// helper's protection off with fresh administrator authorization, unload this session's job,
+    /// then leave. The job file remains so a manual launch or the next login can start ZoneCloak.
+    /// Installer handovers use the separate `handover` path and keep protection in place.
+    public func quitForThisSession(answer: @escaping (Int32, String) -> Void) {
+        func finish() {
+            guard !self.agent.startedByLaunchd || self.host.bootoutAgentJob() else {
+                answer(CLIExit.error, Strings.text(.cliQuitStopFailed, self.language))
+                return
+            }
+            self.beginQuit(handover: false) {
+                answer(CLIExit.ok, Strings.text(.cliQuitting, self.language))
+            }
+        }
+
+        // A failed/unknown installation check is not proof that no helper is protecting apps.
+        // Ask it directly unless a completed look established that no helper is installed.
+        if lookedForHelper && !helperIsInstalled { finish(); return }
+        if agent.helper?.enabled == false { finish(); return }
+        admin(.setEnabled(false)) { reply in
+            switch reply {
+            case .accepted?: finish()
+            case .needsAdmin?: answer(CLIExit.refused, Strings.text(.msgNotAuthorized, self.language))
+            case .refused?: answer(CLIExit.refused, Strings.text(.msgRefused, self.language))
+            case nil: answer(CLIExit.error, Strings.text(.msgUnreachable, self.language))
+            default: answer(CLIExit.error, Strings.text(.msgRefused, self.language))
+            }
+        }
     }
 
     func statusText() -> String {

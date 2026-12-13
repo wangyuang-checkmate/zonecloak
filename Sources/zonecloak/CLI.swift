@@ -106,6 +106,12 @@ enum CommandLineTool {
         return SystemFacts.run("/bin/launchctl", ["bootstrap", "gui/\(getuid())", file], timeout: 10).status == 0
     }
 
+    /// Removes the currently running LaunchAgent from this login's GUI domain. Its file remains
+    /// in ~/Library/LaunchAgents, so opening the app or starting a later login can load it again.
+    static func bootoutAgentJob() -> Bool {
+        SystemFacts.run("/bin/launchctl", ["bootout", "gui/\(getuid())/\(HelperNames.agentLabel)"], timeout: 10).status == 0
+    }
+
     static func run(arguments: [String]) -> Never {
         // The release workflow's two hidden commands, before the ordinary command line reads the
         // arguments: they are carried out here and never sent to the app.

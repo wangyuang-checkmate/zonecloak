@@ -1418,6 +1418,7 @@ main() {
       tell "  使用本地压缩包，不下载 / use the local archive, download nothing: $local_zip"
     else
       tell "  下载 / download: $url"
+      tell "  用 GitHub CLI 验证构建来源、正式发布工作流和 main 分支 / verify the archive's GitHub Actions provenance, release workflow and main branch with gh"
     fi
     tell "  核对 SHA-256 / check its SHA-256: $zip_sha256" \
         "  解包到临时目录，检查签名与包标识 / unpack into a temporary directory, check the code signature and the bundle identifier ($bundle_id)"
@@ -1470,9 +1471,24 @@ main() {
     [ -f "$local_zip" ] || fail "找不到文件：$local_zip" "No such file: $local_zip"
     zip="$local_zip"
   else
+    # GitHub CLI verifies the archive's signed build provenance before the script changes the
+    # installation. Its path is resolved from the standard Apple-silicon Homebrew location only;
+    # the system-tool PATH above remains in force for every other command.
+    gh_tool=''
+    if [ -n "$sysroot" ]; then
+      [ -x "$sysroot/bin/gh" ] && gh_tool="$sysroot/bin/gh"
+    else
+      gh_tool="$(command -v gh 2>/dev/null)" || gh_tool=''
+      for candidate in /opt/homebrew/bin/gh /usr/local/bin/gh; do
+        if [ -z "$gh_tool" ] && [ -x "$candidate" ]; then gh_tool="$candidate"; fi
+      done
+    fi
+    [ -n "$gh_tool" ] && [ -x "$gh_tool" ] || \
+      fail "需要 GitHub CLI（gh）来验证发布来源；请先安装 gh，再重新运行安装命令" \
+           "GitHub CLI (gh) is required to verify release provenance; install gh, then run this installer again"
     step "下载 / Downloading $zip_name"
     zip="$tmp/$zip_name"
-    download_error="$(curl -fsSL --retry 3 -o "$zip" "$url" 2>&1 </dev/null)" \
+    download_error="$(curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -o "$zip" "$url" 2>&1 </dev/null)" \
       || fail "下载失败：$url" "The download failed: $url" "$download_error"
   fi
 
@@ -1482,6 +1498,14 @@ main() {
   if [ "$actual" != "$zip_sha256" ]; then
     fail "校验和不符，没有安装任何东西" "The checksum does not match; nothing was installed" \
          "expected $zip_sha256" "actual   ${actual:-?}"
+  fi
+
+  if [ -z "$local_zip" ]; then
+    step "验证 GitHub Actions 构建来源 / Verifying GitHub Actions build provenance"
+    identity="https://github.com/$repo/.github/workflows/ci.yml@refs/heads/main"
+    verify_output="$("$gh_tool" attestation verify "$zip" --repo "$repo" --cert-identity "$identity" 2>&1 </dev/null)" \
+      || fail "构建来源验证失败，没有安装任何东西" \
+              "Build provenance verification failed; nothing was installed" "$verify_output"
   fi
 
   step "解包并检查签名 / Unpacking and checking the signature"

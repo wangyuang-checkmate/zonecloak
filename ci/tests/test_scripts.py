@@ -4285,7 +4285,7 @@ class StaticTests(unittest.TestCase):
                                   % (os.path.basename(path), number, line.strip()))
 
     def test_stubs_run_under_bash_3_2_too(self):
-        self.assertEqual(len(self.stubs()), 27)
+        self.assertEqual(len(self.stubs()), 28)
         for path in self.stubs():
             self.assertNone(path, NOT_FOR_BASH_3_2)
             self.assertTrue(os.access(path, os.X_OK), path)

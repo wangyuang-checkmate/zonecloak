@@ -12,6 +12,8 @@ public struct TerminationGate: Equatable, Sendable {
     public enum Answer: Equatable, Sendable {
         case now
         case later
+        /// Cancel the system's request to end the app because the service could not safely quit.
+        case cancel
     }
 
     /// What the app has to ask of the system when the service says that the process may end.
@@ -20,6 +22,8 @@ public struct TerminationGate: Equatable, Sendable {
         case nothing
         /// The reply that an earlier "later" left owing.
         case reply
+        /// The reply that an earlier "later" left owing, declined.
+        case refuse
         /// Ask to be ended; the question will come and get "now".
         case terminate
     }
@@ -30,6 +34,8 @@ public struct TerminationGate: Equatable, Sendable {
     public private(set) var replyOwed = false
     /// The question is being answered at this moment.
     public private(set) var deciding = false
+    /// A refusal arrived while the synchronous `applicationShouldTerminate` call was still open.
+    private var refusalPending = false
 
     public init() {}
 
@@ -41,12 +47,28 @@ public struct TerminationGate: Equatable, Sendable {
     /// The service says that the process may end.
     public mutating func finished() -> Ending {
         mayTerminate = true
+        refusalPending = false
         if deciding { return .nothing }
         if replyOwed {
             replyOwed = false
             return .reply
         }
         return .terminate
+    }
+
+    /// The service could not safely finish quitting. During the original system callback, defer
+    /// the decision until `decide`; after returning `.later`, answer the outstanding request now.
+    public mutating func refuse() -> Ending {
+        guard !mayTerminate else { return .nothing }
+        if deciding {
+            refusalPending = true
+            return .nothing
+        }
+        if replyOwed {
+            replyOwed = false
+            return .refuse
+        }
+        return .nothing
     }
 
     /// The answer to the question. `quitFinished` is whether the service has finished quitting
@@ -56,7 +78,12 @@ public struct TerminationGate: Equatable, Sendable {
         deciding = false
         if mayTerminate || quitFinished {
             mayTerminate = true
+            refusalPending = false
             return .now
+        }
+        if refusalPending {
+            refusalPending = false
+            return .cancel
         }
         replyOwed = true
         return .later

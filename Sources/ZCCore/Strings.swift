@@ -110,6 +110,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case cliStillDisguised
     case cliSystemZoneReminder
     case cliQuitting
+    case cliQuitStopFailed
     case cliNotRunning
     case cliNoAnswer
     case cliCannotStart
@@ -1210,6 +1211,7 @@ public enum Strings {
             return ("系统时区仍是 {zone}，原来是 {home}，请到系统设置里改回。",
                     "The system time zone is still {zone}; it was {home}. Change it back in System Settings.")
         case .cliQuitting: return ("正在退出", "quitting")
+        case .cliQuitStopFailed: return ("保护已关闭，但本次登录的后台代理未能停止。ZoneCloak 仍在运行；请从菜单栏再次退出。", "Protection is off, but the background agent could not be stopped for this login. ZoneCloak is still running; try Quit from the menu bar again.")
         case .cliNotRunning: return ("ZoneCloak 未在运行", "ZoneCloak isn't running")
         case .cliNoAnswer: return ("ZoneCloak 无响应", "ZoneCloak isn't responding")
         case .cliCannotStart: return ("无法启动 ZoneCloak", "ZoneCloak couldn't be started")
@@ -1886,7 +1888,7 @@ public enum Strings {
         case .uninstallElsewhere:
             return ("此版本没有注明发布位置。请在发布页上查找卸载命令。",
                     "This build doesn't say where it was published. Find the uninstall command on the releases page.")
-        case .quitAbout: return ("ZoneCloak 会自动重新打开。如需停止保护，请在上方关闭。", "ZoneCloak reopens automatically. To stop protection, turn it off above.")
+        case .quitAbout: return ("退出会先关闭保护并停止本次登录中的后台代理；下次登录仍会启动。隐私加固选择会保留；仅在保护开启时生效的项目会停用。卸载 ZoneCloak 可还原其余系统设置。", "Quitting turns protection off and stops the background agent for this login; it starts again at the next login. Privacy fix choices stay saved; fixes that require protection are inactive while it's off. Uninstall ZoneCloak to restore the remaining system settings.")
         case .confirmOffTitle: return ("关闭保护？", "Turn Off Protection?")
         case .confirmOffText: return ("关闭后，即使 VPN 断开，App 也会继续运行并使用你的真实网络。", "If the VPN disconnects, protected apps will connect with your real IP address.")
         case .confirmManualTitle: return ("将时区设为“{zone}”？", "Set Time Zone to {zone}?")
@@ -1894,8 +1896,8 @@ public enum Strings {
             return ("时区将不再跟随 VPN 出口。受保护的 App 仍需出口确认后才会运行。",
                     "Your time zone will stop following your VPN location. Protected apps still run only once your VPN location is verified.")
         case .confirmQuitText3:
-            return ("系统会在几秒内重新打开 ZoneCloak。如需停止保护，请在“设置”中关闭。",
-                    "ZoneCloak reopens automatically in a few seconds. To stop protection, turn it off in Settings.")
+            return ("如果保护已开启，退出前会请求管理员将其关闭；随后停止本次登录中的后台代理，避免几秒后自动重开。下次登录仍会启动；隐私加固选择会保留，仅在保护开启时生效的项目会停用。",
+                    "If protection is on, ZoneCloak asks an administrator to turn it off before quitting. It then stops its background agent for this login, so it won't reopen in a few seconds. It starts again at the next login; privacy fix choices stay saved, while fixes that require protection are inactive.")
         case .confirmQuitNotInstalled:
             return ("当前副本尚未安装，它不修改时区，也不暂停 App，所以退出不会改变你的 Mac 上的任何设置。",
                     "This copy of ZoneCloak isn't installed. It doesn't change your time zone or pause apps, so quitting changes nothing on your Mac.")
