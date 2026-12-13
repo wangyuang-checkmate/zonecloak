@@ -1,0 +1,4 @@
+assets_car=yes
+icon_name=ZoneCloak
+icon_file=ZoneCloak
+macos=15.8.3

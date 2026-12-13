@@ -1,0 +1,27 @@
+[10:51:48] step: hello plain (x27)
+[10:51:49] step: hello with zone (x27)
+{
+ "build": "x27",
+ "controlHasNoTZ": true,
+ "controlZone": "GMT",
+ "foundationFollowsTZ": true,
+ "launchedByLaunchd": true,
+ "libcFollowsTZ": true,
+ "openEnvWorks": true,
+ "os": "Version 15.8.3 (Build 24H241)",
+ "version": "0.4.7"
+}[10:51:50] step: open --env reaches the app (x27)
+[10:51:50] step: Foundation follows TZ (x27)
+[10:51:50] step: libc follows TZ (x27)
+[10:51:50] step: command line: version (x27)
+[10:51:50] step: command line: usage error is exit 2 (x27)
+[10:51:51] step: the app starts on demand and answers (x27)
+[10:51:51] step: the app is running (x27)
+[10:51:51] step: status as JSON (x27)
+[10:51:52] step: 0.2's commands are refused and point to the window (x27)
+[10:51:52] step: environment check as JSON (x27)
+[10:51:52] step: environment check as text (x27)
+[10:51:53] step: the environment check judged this runner and named nothing (x27)
+[10:51:53] step: a proxy port on this Mac is found listening, root's too, and a closed one closed (x27)
+[10:52:01] step: quit (x27)
+[10:52:02] step: the app is gone (x27)
