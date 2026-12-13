@@ -1,1 +1,0 @@
-Since 0.3, ZoneCloak sets your Mac's time zone from your VPN location instead of giving each app its own, so this command was removed. Use the window instead: zonecloak show
