@@ -1,0 +1,3 @@
+	state = running
+	program = /Applications/Mullvad VPN.app/Contents/Resources/mullvad-daemon
+	pid = 14775

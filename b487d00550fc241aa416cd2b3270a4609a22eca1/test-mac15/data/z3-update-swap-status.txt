@@ -1,0 +1,3 @@
+951	Downloading 9.0.0…
+953	Installing 9.0.0… Protected apps pause briefly.
+956	Updated to 9.0.0; ZoneCloak can't confirm that your DNS goes through the VPN. Automatic checks and downloads wait until it can

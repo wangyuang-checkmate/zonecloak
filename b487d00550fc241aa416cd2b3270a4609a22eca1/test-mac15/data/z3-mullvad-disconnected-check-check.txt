@@ -1,0 +1,41 @@
+Overview (1) | Apps | Time Zone | [Privacy Check] | Settings
+# Privacy Check
+
+## Leak Test
+See what your Mac reveals to apps and websites.
+  [Run Check]
+  (Read-only. Nothing leaves your Mac.)
+
+## Helper Diagnostics
+! 2 warnings
+  Last run just now
+  [Run Diagnostics]
+[Warning] System Integrity Protection
+  System Integrity Protection is off or partly off. Some results may differ from a standard Mac.
+[Warning] Time zone copy in Preboot
+  The copy can't be read, or it still shows an earlier time zone. It's listed under What ZoneCloak Can't Hide.
+5 checks passed ›
+  [Passed] Time zone list
+  [Passed] DNS service on your Mac
+  [Passed] Location Services
+  [Passed] Automatic time zone
+  [Passed] ZoneCloak's signature
+
+## VPN Client
+| VPN with its own daemon: Mullvad VPN
+| Daemon running: yes
+| Status readable: yes
+| State: disconnected
+| Tunnel interface is the default route's: unknown
+| DNS answered by the daemon: unknown
+| Exit address matches: no
+| Split-tunnel list readable: yes
+
+What ZoneCloak Can't Hide · 7 items ›
+  [Info] Any app can see that ZoneCloak Helper is installed and running, from its background item and process.
+  [Info] The time zone setting's change date tells apps when the time zone last changed.
+  [Info] A copy of the time zone on the startup volume (Preboot) still shows an earlier time zone. System Integrity Protection keeps the helper from changing it.
+  [Info] The system log keeps the UTC offset of earlier entries. New entries show the real offset again after uninstalling.
+  [Info] When your Mac joins a Wi‑Fi network, macOS sends a network probe to Apple (captive.apple.com) around the VPN. You can check on your Mac: capture packets on the Wi‑Fi interface while joining a network, and look for requests to captive.apple.com.
+  [Info] The country code in nearby Wi‑Fi signals: only turning Wi‑Fi off hides it.
+  [Info] Input methods, keyboard layouts, installed fonts, Siri's language and the UTC offsets in crash reports can all hint at where you're from.
