@@ -19,8 +19,8 @@
 #   parts        every file, owner, mode, pin, the right, both launchd jobs
 #   self update  the released version (update_from, 0.4.0 or later) updates itself to this build with
 #                its own updater, under the throw-away trust (ci/z3self.sh)
-#   agent        H2-gui: one instance, under launchd; back after kill -9 and after "quit"; a second
-#                start (open) leaves one instance and shows the window; no Login Items advice
+#   agent        H2-gui: one instance, under launchd; back after kill -9; after "quit" protection is
+#                off and the job is unloaded for this login; loading its kept file starts it again
 #   login item   the agent's job switched off and booted out, ZoneCloak opened by hand: the window
 #                asks for Login Items; the job switched on again only (not loaded): within 120 s
 #                launchd's job runs the agent and the advice is gone
@@ -1224,7 +1224,7 @@ wait_agent() {
 }
 
 z3_agent() {
-  local first next began bad=0 said
+  local first next began bad=0 said deadline password quit_status
   first="$(wait_agent none 20)" || { echo "not exactly one agent runs: $(agent_pids)"; return 1; }
   [ "$(ps -o ppid= -p "$first" | tr -d ' ')" = 1 ] || { echo "the agent was not started by launchd"; bad=1; }
   began=$SECONDS
@@ -1237,12 +1237,52 @@ z3_agent() {
   said="$("$zc" debug press probe.none 2>&1)"
   case "$said" in *"no control"*) ;; *) echo "the window is not open after a second start: $said"; bad=1 ;; esac
   began=$SECONDS
-  "$zc" quit >/dev/null 2>&1
-  first="$next"
-  next="$(wait_agent "$first" 30)" || { echo "launchd did not bring the agent back within 30 s after quit"; return 1; }
-  z3_fact agentAfterQuit "seconds:=$((SECONDS - began))"
-  # The agent is launchd's job's: the window gives no Login Items advice (0.4.0 gave one whenever
-  # the process had not been started by launchd, and never took it back).
+  # A normal quit asks the helper to turn protection off, which requires administrator approval.
+  # Supply the runner's root-only CI credentials for this one request, then remove them before any
+  # other scenario. H1-auth below creates its own account and measures the authorization right.
+  password="z3-$(openssl rand -hex 12)"
+  sudo -n sysadminctl -addUser "$admin_user" -password "$password" -admin >"$data/z3-quit-admin.txt" 2>&1 \
+    || { cat "$data/z3-quit-admin.txt"; echo "no throw-away admin for quit"; return 1; }
+  user_made=1
+  printf '%s\n%s\n' "$admin_user" "$password" | sudo -n tee "$helper_data/ci-auth" >/dev/null \
+    && sudo -n chmod 600 "$helper_data/ci-auth" \
+    || { echo "could not prepare CI credentials for quit"; return 1; }
+  began=$SECONDS
+  if "$zc" quit >"$data/z3-quit.txt" 2>&1; then
+    quit_status=0
+  else
+    quit_status=$?
+  fi
+  sudo -n rm -f "$helper_data/ci-auth" || { echo "could not remove CI credentials after quit"; return 1; }
+  sudo -n sysadminctl -deleteUser "$admin_user" >"$data/z3-quit-delete-admin.txt" 2>&1 || {
+    cat "$data/z3-quit-delete-admin.txt"
+    echo "could not remove the throw-away quit admin"
+    return 1
+  }
+  user_made=""
+  [ "$quit_status" -eq 0 ] || { cat "$data/z3-quit.txt"; echo "the quit command was refused"; return 1; }
+  deadline=$((SECONDS + 30))
+  while [ -n "$(agent_pids)" ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.5; done
+  [ -z "$(agent_pids)" ] || { echo "the agent did not stop after quit: $(agent_pids)"; bad=1; }
+  z3_fact agentStoppedOnQuit "seconds:=$((SECONDS - began))"
+  [ -f "$agent_plist" ] || { echo "quit removed the LaunchAgent file"; bad=1; }
+  if launchctl print "gui/$uid/$agent" >"$data/z3-agent-job-after-quit.txt" 2>&1; then
+    echo "quit left the LaunchAgent loaded for this login"
+    bad=1
+  fi
+  helper_status "$data/z3-status-after-quit.json" || { echo "the helper did not answer after quit"; bad=1; }
+  status_says "$data/z3-status-after-quit.json" "s.get('enabled') is False" \
+    || { echo "quit did not turn protection off"; bad=1; }
+
+  # A fresh login loads the kept job file. Protection stays off until the user turns it on again.
+  began=$SECONDS
+  launchctl bootstrap "gui/$uid" "$agent_plist" || { echo "the LaunchAgent file could not be loaded again"; return 1; }
+  next="$(wait_agent none 30)" || { echo "launchd did not start the agent from its kept file"; return 1; }
+  z3_fact agentNextLogin "seconds:=$((SECONDS - began))"
+  [ "$(ps -o ppid= -p "$next" | tr -d ' ')" = 1 ] || { echo "the restarted agent was not started by launchd"; bad=1; }
+  helper_status "$data/z3-status-next-login.json" || { echo "the helper did not answer after the next-login start"; bad=1; }
+  status_says "$data/z3-status-next-login.json" "s.get('enabled') is False" \
+    || { echo "protection was not left off after the next-login start"; bad=1; }
   no_agent_advice installed || bad=1
   [ "$bad" -eq 0 ]
 }

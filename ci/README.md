@@ -47,7 +47,7 @@ with its data in `data/z3-*.json` and `data/z3-facts.jsonl`; `data/z3-summary.js
 |---|---|
 | install | with `update_from`: the released version, given rules for Safari and the fixture and its login item, is updated; the rules reach the helper as its protected list and the old login item is off |
 | parts | every file has its owner and mode, the pins are the installed code hashes, the right is `{class user, group admin, timeout 0, shared false}`, both launchd jobs run |
-| agent (H2-gui) | one agent, started by launchd; back after `kill -9` and after `quit`; a second start leaves one and shows the window |
+| agent (H2-gui) | one agent, started by launchd; back after `kill -9`; after `quit`, protection is off and the agent stays stopped for this login; the kept job file starts it again when loaded, still with protection off |
 | follow | the helper accepts the exit the agent confirmed through the node, and the zone link and the fixture follow |
 | freeze | the client core stops: the fixture, Safari and Safari's WebKit processes are in state T within `ZC_Z3_FREEZE_LIMIT` seconds (default 1) |
 | reopen | the fixture started again while frozen is stopped by the helper's watcher (how long it ran is recorded) |
