@@ -1,0 +1,7 @@
+2026-12-13 06:21:28.526 sysadminctl[90503:356175] ----------------------------
+2026-12-13 06:21:28.527 sysadminctl[90503:356175] No clear text password or interactive option was specified (adduser, change/reset password will not allow user to use FDE) !
+2026-12-13 06:21:28.527 sysadminctl[90503:356175] ----------------------------
+2026-12-13 06:21:29.357 sysadminctl[90503:356175] Killing all processes for UID 502
+2026-12-13 06:21:29.368 sysadminctl[90503:356175] Removing zcz3admin's home at /Users/zcz3admin
+2026-12-13 06:21:29.416 sysadminctl[90503:356175] Deleting Public share point for zcz3admin
+2026-12-13 06:21:29.471 sysadminctl[90503:356175] Deleting record for zcz3admin
